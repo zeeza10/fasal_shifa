@@ -1,0 +1,16 @@
+cotton_healthy
+cotton_leaf_curl_disease
+cotton_bacterial_blight
+cotton_alternaria_leaf_spot
+wheat_healthy
+wheat_rust
+wheat_powdery_mildew
+wheat_septoria_leaf_blotch
+sugarcane_healthy
+sugarcane_red_rot
+sugarcane_smut
+sugarcane_rust
+maize_healthy
+maize_common_rust
+maize_gray_leaf_spot
+maize_northern_leaf_blight
