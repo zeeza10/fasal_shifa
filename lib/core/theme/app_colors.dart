@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Agricultural technology color system for FasalShifa.
 /// High-contrast outdoor daylight palette supporting English LTR and Urdu RTL.

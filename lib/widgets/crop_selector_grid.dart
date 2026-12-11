@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_colors.dart';
 import '../models/crop_models.dart';
 
@@ -16,7 +16,7 @@ class CropSelectorGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crops = CropType.values;
+    const crops = CropType.values;
 
     return GridView.builder(
       shrinkWrap: true,

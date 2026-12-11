@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/theme/app_colors.dart';
 import '../services/app_state.dart';
@@ -45,10 +45,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Card(
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(16),
-                  leading: CircleAvatar(
+                  leading: const CircleAvatar(
                     radius: 26,
                     backgroundColor: AppColors.softYellow,
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_rounded,
                       color: AppColors.harvestOrange,
                       size: 30,
