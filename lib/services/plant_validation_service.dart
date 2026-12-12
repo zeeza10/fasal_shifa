@@ -199,6 +199,11 @@ class TflitePlantClassifierBackend extends PlantClassifierBackend {
       throw TfliteModelLoadException(
         'Could not inspect model tensors: ${error.message}',
       );
+    } on Exception catch (error) {
+      interpreter.close();
+      throw TfliteModelLoadException(
+        'Could not inspect model tensors: $error',
+      );
     }
     _interpreter = interpreter;
     return interpreter;

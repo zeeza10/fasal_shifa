@@ -86,16 +86,43 @@ class AppStrings {
         'کیمرہ یا گیلری سے صاف پتے کی تصویر منتخب کریں',
         'Capture or choose a clear crop-leaf photo',
       );
-  String get analyzeBtn => t('تصویر کی جانچ کریں', 'Check Photo Quality');
-  String get analyzingMsg =>
-      t('تصویر کی جانچ ہو رہی ہے...', 'Checking image quality...');
+  String get diagnosisUnavailableLabel =>
+      t('اے آئی تشخیص دستیاب نہیں', 'AI Diagnosis Unavailable');
+  String get diagnosisActionLabel =>
+      t('بیماری کی تشخیص کریں', 'Diagnose Disease');
+  String get diagnosisInProgressMessage =>
+      t('اے آئی جانچ جاری ہے...', 'AI diagnosis in progress...');
+  String get imageValidationInProgress =>
+      t('تصویر کی جانچ جاری ہے...', 'Validating selected image...');
+  String get noImageSelected =>
+      t('ابھی کوئی تصویر منتخب نہیں۔', 'No image selected.');
+  String get faceRejectedMessage => t(
+        'تصویر میں انسانی چہرہ موجود ہے۔ براہِ کرم پودے یا پتے کی تصویر منتخب کریں۔',
+        'A human face was detected. Please upload a plant or leaf photograph.',
+      );
+  String get faceValidationUnavailableMessage => t(
+        'چہرے کی حفاظتی جانچ دستیاب نہیں؛ تصویر قبول نہیں کی گئی۔',
+        'Face-safety validation is unavailable; the image was not accepted.',
+      );
+  String get plantValidationUnavailableMessage => t(
+        'چہرہ نہیں ملا، لیکن پودے کی توثیق کا تربیت یافتہ ماڈل دستیاب نہیں۔ اس تصویر میں پودا ثابت نہیں ہوا اور بیماری کی تشخیص بند ہے۔',
+        'No face was detected, but the trained plant-validation model is unavailable. This image has not been confirmed as a plant, so disease diagnosis is disabled.',
+      );
+  String get validPlantImageMessage => t(
+        'پودے کی تصویر کی توثیق ہوئی؛ بیماری کی تشخیص کا ماڈل موجود نہیں، اس لیے تشخیص بند ہے۔',
+        'The plant image passed validation, but the disease model is missing; diagnosis remains disabled.',
+      );
+  String get uncertainDiagnosisMessage => t(
+        'نتیجہ غیر یقینی ہے؛ کوئی بیماری ظاہر نہیں کی گئی۔',
+        'The result is uncertain; no disease was reported.',
+      );
   String get modelUnavailableMessage => t(
         'اس ایپ میں پودا، پتہ، فصل یا بیماری پہچاننے کے تربیت یافتہ ماڈل موجود نہیں۔ تصویر کی تشخیص بند ہے؛ کوئی بیماری یا علاج تجویز نہیں کیا جائے گا۔',
         'Plant, leaf, crop, and disease models are not installed. Photo diagnosis is disabled; no disease or treatment will be reported.',
       );
   String get scanCapabilityNotice => t(
-        'اس فصل کے لیے اے آئی بیماری کی تشخیص فعال نہیں۔ یہ اسکرین صرف تصویر کے معیار کی جانچ کرتی ہے۔',
-        'AI disease diagnosis is not enabled for this crop. This screen only checks photo quality.',
+        'چہرے کی جانچ صرف معلوم چہروں کو مسترد کرتی ہے؛ یہ پودا ثابت نہیں کرتی۔ تربیت یافتہ پودا/فصل/بیماری ماڈلز موجود نہیں، اس لیے اے آئی تشخیص بند ہے۔',
+        'Face detection can reject detected faces but cannot prove an image contains a plant. Trained plant, crop, and disease models are missing, so AI diagnosis is disabled.',
       );
   String get modelVersionMismatchMessage => t(
         'ماڈل کا ورژن منظور شدہ ورژن سے مختلف ہے؛ نتیجہ نہیں دیا گیا۔',
@@ -139,9 +166,12 @@ class AppStrings {
       case 'blurry':
         return t('تصویر دھندلی ہے۔ کیمرہ ساکن رکھ کر دوبارہ لیں۔',
             'The photo is blurry. Hold the camera steady and retake it.');
+      case 'faceDetected':
+        return faceRejectedMessage;
+      case 'faceDetectorUnavailable':
+        return faceValidationUnavailableMessage;
       case 'plantClassifierUnavailable':
-        return t('پودا پہچاننے کا ماڈل موجود نہیں؛ تشخیص بند ہے۔',
-            'Plant validation model is missing; diagnosis is disabled.');
+        return plantValidationUnavailableMessage;
       case 'leafDetectorUnavailable':
         return t('پتے کی جگہ پہچاننے کا ماڈل موجود نہیں؛ تشخیص بند ہے۔',
             'Leaf localization model is missing; diagnosis is disabled.');

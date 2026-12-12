@@ -15,11 +15,15 @@ preprocessor uses RGB, bilinear 224x224 resize, and float32
 contract records no deployed versions or calibrated thresholds.
 
 `assets/models/` contains no `.tflite` file. Leaf localization, crop
-identification, and disease classification are not integrated. A real
-non-plant image is rejected only when a real version-checked model returns a
-non-plant result; without it the app returns inconclusive. The scan screen
-keeps camera and gallery on the same validation path and explicitly says
-disease diagnosis is unavailable.
+identification, plant/non-plant classification, and disease classification
+are not integrated. Android ML Kit face detection is an additional face-only
+safety check: detected faces are rejected before preview, but a face-free
+image is not thereby considered a plant. The Android real-photo integration
+test passed with a human-face photo, and the gallery selection was verified
+through the Scan Leaf UI. Other unrelated objects remain unsupported until a
+verified plant/non-plant model is deployed. The scan screen keeps camera and
+gallery on the same validation path and explicitly says disease diagnosis is
+unavailable.
 
 ## Verification path
 

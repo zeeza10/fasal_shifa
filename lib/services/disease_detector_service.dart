@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 
 import '../models/crop_models.dart';
+import 'face_image_validation_service.dart';
 import 'plant_validation_service.dart';
 
 enum DetectionStatus { rejected, inconclusive, diagnosed }
@@ -19,6 +21,8 @@ enum DetectionReason {
   cropIdentifierUnavailable,
   diseaseClassifierUnavailable,
   pipelineNotValidated,
+  faceDetected,
+  faceDetectorUnavailable,
   nonPlantImage,
   leafNotFound,
   unsupportedCrop,
@@ -166,15 +170,26 @@ class DiseaseDetectorService {
   static const double _maximumMeanLuminance = 242;
   static const double _minimumSharpnessVariance = 3;
 
-  DiseaseDetectorService({PlantValidationService? plantValidationService})
-      : _plantValidationService =
-            plantValidationService ?? PlantValidationService();
+  DiseaseDetectorService({
+    PlantValidationService? plantValidationService,
+    FaceImageValidationService? faceImageValidationService,
+  })  : _plantValidationService =
+            plantValidationService ?? PlantValidationService(),
+        _faceImageValidationService =
+            faceImageValidationService ?? FaceImageValidationService();
 
   final PlantValidationService _plantValidationService;
+  final FaceImageValidationService _faceImageValidationService;
 
-  void dispose() => _plantValidationService.dispose();
+  void dispose() {
+    _plantValidationService.dispose();
+    unawaited(_faceImageValidationService.dispose());
+  }
 
-  Future<DetectionResponse> detect({Uint8List? imageBytes}) async {
+  Future<DetectionResponse> detect({
+    Uint8List? imageBytes,
+    String? imagePath,
+  }) async {
     final stopwatch = Stopwatch()..start();
     if (imageBytes == null || imageBytes.isEmpty) {
       return _response(
@@ -193,6 +208,38 @@ class DiseaseDetectorService {
         imageQuality: inspection.quality,
         requiresRecapture: true,
         stopwatch: stopwatch,
+      );
+    }
+
+    if (imagePath == null || imagePath.trim().isEmpty) {
+      return _response(
+        status: DetectionStatus.inconclusive,
+        reason: DetectionReason.faceDetectorUnavailable,
+        requiresRecapture: false,
+        stopwatch: stopwatch,
+        imageQuality: inspection.quality,
+      );
+    }
+
+    final faceResult =
+        await _faceImageValidationService.validateFile(imagePath);
+    if (faceResult.status == FaceImageValidationStatus.faceDetected) {
+      return _response(
+        status: DetectionStatus.rejected,
+        reason: DetectionReason.faceDetected,
+        requiresRecapture: true,
+        stopwatch: stopwatch,
+        imageQuality: inspection.quality,
+        isValidPlant: false,
+      );
+    }
+    if (faceResult.status != FaceImageValidationStatus.noFaceDetected) {
+      return _response(
+        status: DetectionStatus.inconclusive,
+        reason: DetectionReason.faceDetectorUnavailable,
+        requiresRecapture: false,
+        stopwatch: stopwatch,
+        imageQuality: inspection.quality,
       );
     }
 

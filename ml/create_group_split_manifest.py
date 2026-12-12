@@ -24,13 +24,23 @@ def create_group_split_manifest(
     groups: dict[str, list[dict[str, str]]] = {}
     seen_paths: set[str] = set()
     for index, record in enumerate(records):
-        path = record.get("path", "").strip()
-        class_name = record.get("class_name", "").strip()
-        group_id = record.get("group_id", "").strip()
-        if not path or not class_name or not group_id:
+        raw_path = record.get("path")
+        raw_class_name = record.get("class_name")
+        raw_group_id = record.get("group_id")
+        if (
+            not isinstance(raw_path, str)
+            or not raw_path.strip()
+            or not isinstance(raw_class_name, str)
+            or not raw_class_name.strip()
+            or not isinstance(raw_group_id, str)
+            or not raw_group_id.strip()
+        ):
             raise GroupSplitCreationError(
                 f"Record {index} requires path, class_name, and group_id."
             )
+        path = raw_path.strip()
+        class_name = raw_class_name.strip()
+        group_id = raw_group_id.strip()
         if path in seen_paths:
             raise GroupSplitCreationError(f"Duplicate annotated path: {path}")
         seen_paths.add(path)

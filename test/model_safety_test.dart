@@ -6,6 +6,7 @@ import 'package:fasal_shifa/data/disease_knowledge_base.dart';
 import 'package:fasal_shifa/models/crop_models.dart';
 import 'package:fasal_shifa/services/app_state.dart';
 import 'package:fasal_shifa/services/disease_detector_service.dart';
+import 'package:fasal_shifa/services/face_image_validation_service.dart';
 import 'package:fasal_shifa/services/model_capability_registry.dart';
 import 'package:fasal_shifa/services/model_input_preprocessor.dart';
 import 'package:fasal_shifa/services/plant_validation_service.dart';
@@ -17,6 +18,15 @@ class _FixedPlantBackend extends PlantClassifierBackend {
 
   @override
   Future<PlantValidationResult> classify(Uint8List imageBytes) async => result;
+}
+
+class _FixedFaceBackend extends FaceImageDetectorBackend {
+  _FixedFaceBackend(this.result);
+
+  final FaceImageValidationResult result;
+
+  @override
+  Future<FaceImageValidationResult> detectFile(String imagePath) async => result;
 }
 
 void main() {
@@ -86,6 +96,13 @@ void main() {
     test('non-plant model output rejects through the shared detector path',
         () async {
       final detector = DiseaseDetectorService(
+        faceImageValidationService: FaceImageValidationService(
+          backend: _FixedFaceBackend(
+            const FaceImageValidationResult(
+              status: FaceImageValidationStatus.noFaceDetected,
+            ),
+          ),
+        ),
         plantValidationService: PlantValidationService(
           backend: _FixedPlantBackend(
             const PlantValidationResult(
@@ -101,6 +118,7 @@ void main() {
 
       final result = await detector.detect(
         imageBytes: await _createCheckerboardPng(),
+        imagePath: 'test/selected.png',
       );
 
       expect(result.status, DetectionStatus.rejected);
@@ -108,6 +126,52 @@ void main() {
       expect(result.isValidPlant, isFalse);
       expect(result.diseaseId, isNull);
       expect(result.hasConfirmedDiagnosis, isFalse);
+    });
+
+    test('face detection rejects before plant classification', () async {
+      final detector = DiseaseDetectorService(
+        faceImageValidationService: FaceImageValidationService(
+          backend: _FixedFaceBackend(
+            const FaceImageValidationResult(
+              status: FaceImageValidationStatus.faceDetected,
+              faceCount: 1,
+            ),
+          ),
+        ),
+      );
+      addTearDown(detector.dispose);
+
+      final result = await detector.detect(
+        imageBytes: await _createCheckerboardPng(),
+        imagePath: 'test/face.jpg',
+      );
+
+      expect(result.status, DetectionStatus.rejected);
+      expect(result.rejectionReason, DetectionReason.faceDetected);
+      expect(result.isValidPlant, isFalse);
+      expect(result.diseaseId, isNull);
+    });
+
+    test('face-free image is not accepted without plant classifier', () async {
+      final detector = DiseaseDetectorService(
+        faceImageValidationService: FaceImageValidationService(
+          backend: _FixedFaceBackend(
+            const FaceImageValidationResult(
+              status: FaceImageValidationStatus.noFaceDetected,
+            ),
+          ),
+        ),
+      );
+      addTearDown(detector.dispose);
+
+      final result = await detector.detect(
+        imageBytes: await _createCheckerboardPng(),
+        imagePath: 'test/no-face.png',
+      );
+
+      expect(result.status, DetectionStatus.inconclusive);
+      expect(result.rejectionReason, DetectionReason.plantClassifierUnavailable);
+      expect(result.isValidPlant, isNull);
     });
 
     test('default detector works offline and never claims plant presence',
@@ -120,7 +184,10 @@ void main() {
       );
 
       expect(result.status, DetectionStatus.inconclusive);
-      expect(result.rejectionReason, DetectionReason.plantClassifierUnavailable);
+      expect(
+        result.rejectionReason,
+        DetectionReason.faceDetectorUnavailable,
+      );
       expect(result.isValidPlant, isNull);
       expect(result.diseaseId, isNull);
     });

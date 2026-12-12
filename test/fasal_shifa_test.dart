@@ -10,6 +10,7 @@ import 'package:fasal_shifa/models/crop_models.dart';
 import 'package:fasal_shifa/services/app_state.dart';
 import 'package:fasal_shifa/services/diagnosis_pdf_service.dart';
 import 'package:fasal_shifa/services/disease_detector_service.dart';
+import 'package:fasal_shifa/services/face_image_validation_service.dart';
 import 'package:fasal_shifa/services/sync_service.dart';
 
 ScanRecord _validatedRecord(String id, {String? imagePath}) {
@@ -31,6 +32,14 @@ ScanRecord _validatedRecord(String id, {String? imagePath}) {
     diagnosisValidated: true,
     modelVersion: 'test-model',
   );
+}
+
+class _NoFaceBackend extends FaceImageDetectorBackend {
+  @override
+  Future<FaceImageValidationResult> detectFile(String imagePath) async =>
+      const FaceImageValidationResult(
+        status: FaceImageValidationStatus.noFaceDetected,
+      );
 }
 
 void main() {
@@ -151,9 +160,14 @@ void main() {
     });
 
     test('never diagnoses when plant and crop models are absent', () async {
-      final service = DiseaseDetectorService();
+      final service = DiseaseDetectorService(
+        faceImageValidationService: FaceImageValidationService(
+          backend: _NoFaceBackend(),
+        ),
+      );
       final output = await service.detect(
         imageBytes: await _createTestPng(checkerboard: true),
+        imagePath: 'test/no-face.png',
       );
 
       expect(output.status, DetectionStatus.inconclusive);

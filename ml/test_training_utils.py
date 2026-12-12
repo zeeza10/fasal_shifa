@@ -41,6 +41,10 @@ class TrainingConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must be positive"):
                 load_training_config(path, {})
 
+            path.write_text(json.dumps({"seed": -1}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non-negative"):
+                load_training_config(path, {})
+
 
 if __name__ == "__main__":
     unittest.main()

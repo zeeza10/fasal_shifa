@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -63,14 +64,33 @@ def load_training_config(
             raise ValueError(f"Training config {key} must be positive.")
     if not isinstance(config["seed"], int) or isinstance(config["seed"], bool):
         raise ValueError("Training config seed must be an integer.")
+    if config["seed"] < 0:
+        raise ValueError("Training config seed must be non-negative.")
     for key in ("learning_rate", "fine_tune_learning_rate"):
-        if not isinstance(config[key], (int, float)) or config[key] <= 0:
+        if (
+            not isinstance(config[key], (int, float))
+            or isinstance(config[key], bool)
+            or not math.isfinite(config[key])
+            or config[key] <= 0
+        ):
             raise ValueError(f"Training config {key} must be positive.")
     augmentation = config["augmentation"]
     if not isinstance(augmentation, dict) or set(augmentation) != set(
         DEFAULT_TRAINING_CONFIG["augmentation"]
     ):
         raise ValueError("Training config augmentation fields are invalid.")
+    if not isinstance(augmentation["horizontal_flip"], bool):
+        raise ValueError("augmentation.horizontal_flip must be a boolean.")
+    for key in ("rotation_factor", "zoom_factor", "contrast_factor"):
+        value = augmentation[key]
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or value < 0
+            or value > 1
+        ):
+            raise ValueError(f"augmentation.{key} must be between 0 and 1.")
     return config
 
 
@@ -217,12 +237,20 @@ def convert_and_verify_tflite(
     output_index = output_details[0]["index"]
     if input_details[0]["dtype"] != np.float32:
         raise RuntimeError("TFLite input dtype must be float32.")
+    if output_details[0]["dtype"] != np.float32:
+        raise RuntimeError("TFLite output dtype must be float32.")
     interpreter.resize_tensor_input(
         input_index,
         [1, 224, 224, 3],
         strict=False,
     )
     interpreter.allocate_tensors()
+    output_details = interpreter.get_output_details()
+    if list(output_details[0]["shape"]) != [1, len(class_names)]:
+        raise RuntimeError(
+            "TFLite output shape must be "
+            f"[1,{len(class_names)}], got {output_details[0]['shape']}."
+        )
 
     test_batch = next(iter(test_dataset.take(1)), None)
     if test_batch is None:
@@ -237,6 +265,8 @@ def convert_and_verify_tflite(
             f"TFLite output shape {tflite_output.shape} does not match "
             f"Keras shape {keras_output.shape}."
         )
+    if not np.all(np.isfinite(keras_output)) or not np.all(np.isfinite(tflite_output)):
+        raise RuntimeError("Model produced non-finite parity-check output.")
     max_absolute_error = float(np.max(np.abs(keras_output - tflite_output)))
     if not np.allclose(keras_output, tflite_output, atol=0.1, rtol=0.1):
         raise RuntimeError(

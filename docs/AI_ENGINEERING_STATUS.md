@@ -9,12 +9,20 @@ and no disease or plant classifier was trained in this sprint.
 
 ## Current safeguards
 
-- Camera and gallery photos use the same image inspection and detector path.
+- Camera and gallery photos are validated before they are shown in the leaf
+  preview and use the same image inspection and detector path.
+- Android ML Kit face detection rejects photos in which it detects a face.
+  This is a face-only safety check, not a plant classifier; it cannot establish
+  that a face-free image contains a plant. A real face photo was rejected in
+  the Android emulator integration test; the UI also showed the rejection,
+  kept the preview empty, and left diagnosis disabled. See
+  [the emulator screenshot](../artifacts/scan-face-rejected-emulator.png).
 - Missing plant model, model loading/inference errors, invalid outputs, and
   model-version mismatches fail closed as unavailable or inconclusive.
 - Green-pixel heuristics are not used to identify plants.
-- A non-plant image is rejected only if a real, version-checked classifier
-  returns that result. The app has no such deployed classifier yet.
+- Other non-plant images (including bodies without detected faces, animals,
+  vehicles, buildings, food, and unrelated objects) cannot be reliably
+  rejected without a trained, version-checked plant/non-plant classifier.
 - The scan screen states that disease diagnosis is unavailable for the
   selected crop; photo-quality checks are not a diagnosis.
 - Unknown disease identifiers and unregistered model versions cannot be saved

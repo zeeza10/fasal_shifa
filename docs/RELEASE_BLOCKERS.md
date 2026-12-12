@@ -57,9 +57,13 @@ production release until the following evidence is complete.
 
 ## Current known blockers
 
-- No trained plant, leaf-localization, crop-identification, or disease model
-  is bundled; no classifier currently rejects faces, people, animals, or
-  unrelated objects.
+- No trained plant/non-plant, leaf-localization, crop-identification, or
+  disease model is bundled. Android ML Kit face detection is integrated as a
+  face-only rejection safeguard and passed an Android emulator test using one
+  real face photo; it does not detect all people, animals, vehicles,
+  buildings, food, or other unrelated objects. The
+  [captured scan-screen result](../artifacts/scan-face-rejected-emulator.png)
+  shows the face rejection and disabled diagnosis action.
 - No uploaded dataset archive has confirmed source ownership, rights, or
   authoritative label provenance.
 - Cotton Alternaria has 19 exact-unique prepared-folder images and Wheat

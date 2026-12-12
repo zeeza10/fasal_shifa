@@ -13,6 +13,18 @@ import '../widgets/brand_header.dart';
 import '../widgets/crop_selector_grid.dart';
 import 'result_screen.dart';
 
+enum _ScanLeafState {
+  noImage,
+  validating,
+  plantValidated,
+  faceRejected,
+  nonPlantRejected,
+  poorQuality,
+  validationUnavailable,
+  uncertain,
+  diagnosisInProgress,
+}
+
 class ScanScreen extends StatefulWidget {
   final AppState appState;
   final CropType? initialCrop;
@@ -33,7 +45,10 @@ class _ScanScreenState extends State<ScanScreen> {
 
   late CropType _selectedCrop;
   Uint8List? _imageBytes;
-  bool _analyzing = false;
+  String? _imagePath;
+  DetectionReason? _scanReason;
+  _ScanLeafState _scanState = _ScanLeafState.noImage;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -54,6 +69,9 @@ class _ScanScreenState extends State<ScanScreen> {
         widget.initialCrop != oldWidget.initialCrop) {
       _selectedCrop = widget.initialCrop!;
       _imageBytes = null;
+      _imagePath = null;
+      _scanReason = null;
+      _scanState = _ScanLeafState.noImage;
     }
   }
 
@@ -100,6 +118,7 @@ class _ScanScreenState extends State<ScanScreen> {
     ImageSource source, {
     CameraDevice preferredCameraDevice = CameraDevice.rear,
   }) async {
+    if (_busy) return;
     try {
       final file = await _picker.pickImage(
         source: source,
@@ -109,8 +128,42 @@ class _ScanScreenState extends State<ScanScreen> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
+      if (!mounted) return;
       setState(() {
-        _imageBytes = bytes;
+        _busy = true;
+        _imageBytes = null;
+        _imagePath = null;
+        _scanReason = null;
+        _scanState = _ScanLeafState.validating;
+      });
+      final validation = await _detector.detect(
+        imageBytes: bytes,
+        imagePath: file.path,
+      );
+      if (!mounted) return;
+      setState(() {
+        _scanReason = validation.rejectionReason;
+        if (validation.rejectionReason == DetectionReason.faceDetected) {
+          _imageBytes = null;
+          _imagePath = null;
+          _scanState = _ScanLeafState.faceRejected;
+        } else if (validation.status == DetectionStatus.rejected) {
+          _imageBytes = null;
+          _imagePath = null;
+          _scanState = _isPhotoQualityFailure(validation.rejectionReason)
+              ? _ScanLeafState.poorQuality
+              : _ScanLeafState.nonPlantRejected;
+        } else if (validation.isValidPlant == true) {
+          _imageBytes = bytes;
+          _imagePath = file.path;
+          _scanState = _ScanLeafState.plantValidated;
+        } else {
+          _imageBytes = null;
+          _imagePath = null;
+          _scanState = validation.rejectionReason == DetectionReason.lowConfidence
+              ? _ScanLeafState.uncertain
+              : _ScanLeafState.validationUnavailable;
+        }
       });
     } on PlatformException catch (error, stackTrace) {
       FlutterError.reportError(
@@ -121,8 +174,14 @@ class _ScanScreenState extends State<ScanScreen> {
         ),
       );
       if (!mounted) return;
-      _showDetectionError(AppStrings(isUrdu: widget.appState.isUrdu)
-          .imagePickerUnavailableMessage);
+      setState(() {
+        _imageBytes = null;
+        _imagePath = null;
+        _scanState = _ScanLeafState.validationUnavailable;
+      });
+      _showDetectionError(
+        AppStrings(isUrdu: widget.appState.isUrdu).imagePickerUnavailableMessage,
+      );
     } on FileSystemException catch (error, stackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -132,19 +191,48 @@ class _ScanScreenState extends State<ScanScreen> {
         ),
       );
       if (!mounted) return;
+      setState(() {
+        _imageBytes = null;
+        _imagePath = null;
+        _scanState = _ScanLeafState.validationUnavailable;
+      });
       _showDetectionError(
-          AppStrings(isUrdu: widget.appState.isUrdu).imageReadFailedMessage);
+        AppStrings(isUrdu: widget.appState.isUrdu).imageReadFailedMessage,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _runDiagnosis() async {
-    if (_analyzing) return;
-    setState(() => _analyzing = true);
+    if (_busy ||
+        _imageBytes == null ||
+        _imagePath == null ||
+        _scanState != _ScanLeafState.plantValidated ||
+        !ModelCapabilityRegistry.canDiagnoseCrop(_selectedCrop)) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _scanState = _ScanLeafState.diagnosisInProgress;
+    });
 
     final strings = AppStrings(isUrdu: widget.appState.isUrdu);
     try {
-      final output = await _detector.detect(imageBytes: _imageBytes);
+      final output = await _detector.detect(
+        imageBytes: _imageBytes,
+        imagePath: _imagePath,
+      );
       if (!output.hasConfirmedDiagnosis || output.record == null) {
+        if (mounted) {
+          setState(() {
+            _scanReason = output.rejectionReason;
+            _scanState = output.rejectionReason == DetectionReason.lowConfidence ||
+                    output.rejectionReason == DetectionReason.cropUncertain
+                ? _ScanLeafState.uncertain
+                : _ScanLeafState.validationUnavailable;
+          });
+        }
         _showDetectionError(
           strings.detectionReasonMessage(
             output.rejectionReason?.name ?? 'pipelineNotValidated',
@@ -168,8 +256,57 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         ),
       );
+    } on ArgumentError catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'FasalShifa diagnosis gate',
+        ),
+      );
+      if (mounted) {
+        setState(() => _scanState = _ScanLeafState.validationUnavailable);
+        _showDetectionError(strings.modelUnavailableMessage);
+      }
     } finally {
-      if (mounted) setState(() => _analyzing = false);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool _isPhotoQualityFailure(DetectionReason? reason) => {
+        DetectionReason.invalidImage,
+        DetectionReason.insufficientResolution,
+        DetectionReason.tooDark,
+        DetectionReason.overexposed,
+        DetectionReason.blurry,
+      }.contains(reason);
+
+  String _scanStatusMessage(AppStrings strings) {
+    switch (_scanState) {
+      case _ScanLeafState.noImage:
+        return strings.noImageSelected;
+      case _ScanLeafState.validating:
+        return strings.imageValidationInProgress;
+      case _ScanLeafState.plantValidated:
+        return strings.validPlantImageMessage;
+      case _ScanLeafState.faceRejected:
+        return strings.faceRejectedMessage;
+      case _ScanLeafState.nonPlantRejected:
+        return strings.detectionReasonMessage(
+          _scanReason?.name ?? DetectionReason.nonPlantImage.name,
+        );
+      case _ScanLeafState.poorQuality:
+        return strings.detectionReasonMessage(
+          _scanReason?.name ?? DetectionReason.invalidImage.name,
+        );
+      case _ScanLeafState.validationUnavailable:
+        return strings.detectionReasonMessage(
+          _scanReason?.name ?? DetectionReason.plantClassifierUnavailable.name,
+        );
+      case _ScanLeafState.uncertain:
+        return strings.uncertainDiagnosisMessage;
+      case _ScanLeafState.diagnosisInProgress:
+        return strings.diagnosisInProgressMessage;
     }
   }
 
@@ -188,6 +325,9 @@ class _ScanScreenState extends State<ScanScreen> {
     final s = AppStrings(isUrdu: isUrdu);
     final canDiagnoseSelectedCrop =
         ModelCapabilityRegistry.canDiagnoseCrop(_selectedCrop);
+    final canStartDiagnosis = canDiagnoseSelectedCrop &&
+        _scanState == _ScanLeafState.plantValidated &&
+        !_busy;
 
     return Column(
       children: [
@@ -211,6 +351,9 @@ class _ScanScreenState extends State<ScanScreen> {
                   setState(() {
                     _selectedCrop = crop;
                     _imageBytes = null;
+                    _imagePath = null;
+                    _scanReason = null;
+                    _scanState = _ScanLeafState.noImage;
                   });
                 },
               ),
@@ -283,6 +426,9 @@ class _ScanScreenState extends State<ScanScreen> {
                                     color: Colors.white),
                                 onPressed: () => setState(() {
                                   _imageBytes = null;
+                                  _imagePath = null;
+                                  _scanReason = null;
+                                  _scanState = _ScanLeafState.noImage;
                                 }),
                               ),
                             ),
@@ -309,7 +455,9 @@ class _ScanScreenState extends State<ScanScreen> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                s.capturePhotoPrompt,
+                                _scanState == _ScanLeafState.validating
+                                    ? s.imageValidationInProgress
+                                    : s.capturePhotoPrompt,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
@@ -326,14 +474,22 @@ class _ScanScreenState extends State<ScanScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.softYellow,
+                  color: _scanState == _ScanLeafState.faceRejected ||
+                          _scanState == _ScanLeafState.nonPlantRejected ||
+                          _scanState == _ScanLeafState.poorQuality
+                      ? AppColors.softRed
+                      : AppColors.softYellow,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.amberGold.withValues(alpha: 0.6),
+                    color: _scanState == _ScanLeafState.faceRejected ||
+                            _scanState == _ScanLeafState.nonPlantRejected ||
+                            _scanState == _ScanLeafState.poorQuality
+                        ? AppColors.alertRed.withValues(alpha: 0.5)
+                        : AppColors.amberGold.withValues(alpha: 0.6),
                   ),
                 ),
                 child: Text(
-                  s.modelUnavailableMessage,
+                  _scanStatusMessage(s),
                   style: const TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
@@ -347,7 +503,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _chooseCamera,
+                      onPressed: _busy ? null : _chooseCamera,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.harvestOrange,
                       ),
@@ -358,7 +514,9 @@ class _ScanScreenState extends State<ScanScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () => _pickImage(ImageSource.gallery),
+                      onPressed: _busy
+                          ? null
+                          : () => _pickImage(ImageSource.gallery),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryGreen,
                       ),
@@ -410,18 +568,18 @@ class _ScanScreenState extends State<ScanScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Primary Analyze Button
+              // Disease diagnosis remains unavailable until validated models exist.
               SizedBox(
                 height: 54,
                 child: ElevatedButton.icon(
-                  onPressed: _analyzing ? null : _runDiagnosis,
+                  onPressed: canStartDiagnosis ? _runDiagnosis : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.deepForest,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  icon: _analyzing
+                  icon: _busy
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -430,10 +588,18 @@ class _ScanScreenState extends State<ScanScreen> {
                             color: AppColors.sunYellow,
                           ),
                         )
-                      : const Icon(Icons.biotech_rounded,
-                          color: AppColors.sunYellow),
+                      : Icon(
+                          canStartDiagnosis
+                              ? Icons.biotech_rounded
+                              : Icons.lock_outline_rounded,
+                          color: AppColors.sunYellow,
+                        ),
                   label: Text(
-                    _analyzing ? s.analyzingMsg : s.analyzeBtn,
+                    _busy
+                        ? s.diagnosisInProgressMessage
+                        : canDiagnoseSelectedCrop
+                            ? s.diagnosisActionLabel
+                            : s.diagnosisUnavailableLabel,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
