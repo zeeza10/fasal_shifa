@@ -56,13 +56,11 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        indicatorColor: AppColors.softYellow,
-        backgroundColor: Colors.white,
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded,
-                color: AppColors.primaryGreen),
+            selectedIcon:
+                const Icon(Icons.home_rounded, color: AppColors.primaryGreen),
             label: s.navHome,
           ),
           NavigationDestination(
@@ -91,8 +89,8 @@ class _MainShellState extends State<MainShell> {
           ),
           NavigationDestination(
             icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded,
-                color: AppColors.primaryGreen),
+            selectedIcon:
+                const Icon(Icons.person_rounded, color: AppColors.primaryGreen),
             label: s.navProfile,
           ),
         ],

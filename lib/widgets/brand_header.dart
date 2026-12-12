@@ -21,11 +21,11 @@ class BrandHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.deepForest, AppColors.primaryGreen],
+          colors: [AppColors.deepGreen, AppColors.primaryGreen],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
       ),
       child: SafeArea(
         bottom: false,
@@ -35,23 +35,13 @@ class BrandHeader extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.sunYellow, AppColors.harvestOrange],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: Colors.white.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.18),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
               ),
               child: const Icon(
                 Icons.spa_rounded,
-                color: AppColors.deepForest,
+                color: AppColors.white,
                 size: 26,
               ),
             ),
@@ -65,7 +55,7 @@ class BrandHeader extends StatelessWidget {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -76,8 +66,8 @@ class BrandHeader extends StatelessWidget {
                         height: 8,
                         decoration: BoxDecoration(
                           color: appState.simulateOffline
-                              ? AppColors.sunYellow
-                              : AppColors.vibrantLeaf,
+                              ? AppColors.goldenYellow
+                              : AppColors.freshGreen,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -102,19 +92,20 @@ class BrandHeader extends StatelessWidget {
             ),
             Material(
               color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 onTap: appState.toggleLanguage,
                 child: Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
                         Icons.translate_rounded,
-                        color: AppColors.sunYellow,
+                        color: AppColors.white,
                         size: 18,
                       ),
                       const SizedBox(width: 6),
@@ -122,7 +113,7 @@ class BrandHeader extends StatelessWidget {
                         s.switchLanguage,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),
                       ),

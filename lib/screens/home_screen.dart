@@ -26,7 +26,8 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUrdu = appState.isUrdu;
     final s = AppStrings(isUrdu: isUrdu);
-    final farmerName = appState.farmer?.name ?? (isUrdu ? 'کسان دوست' : 'Farmer');
+    final farmerName =
+        appState.farmer?.name ?? (isUrdu ? 'کسان دوست' : 'Farmer');
     final recent = appState.history.take(3).toList();
 
     return Column(
@@ -41,10 +42,12 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      isUrdu ? 'سلام، $farmerName!' : 'Assalam-o-Alaikum, $farmerName!',
+                      isUrdu
+                          ? 'سلام، $farmerName!'
+                          : 'Assalam-o-Alaikum, $farmerName!',
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -73,14 +76,14 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Prominent Green -> Orange Hero Scan CTA
+              // Primary scan action
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [
+                      AppColors.deepGreen,
                       AppColors.primaryGreen,
-                      AppColors.harvestOrange,
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -88,8 +91,8 @@ class HomeScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.harvestOrange.withValues(alpha: 0.25),
-                      blurRadius: 16,
+                      color: AppColors.deepGreen.withValues(alpha: 0.14),
+                      blurRadius: 20,
                       offset: const Offset(0, 8),
                     ),
                   ],
@@ -103,15 +106,21 @@ class HomeScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.sunYellow,
+                            color: Colors.white.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
+                            ),
                           ),
                           child: Text(
-                            isUrdu ? 'تیز آف لائن تشخیص' : 'INSTANT OFFLINE AI',
+                            isUrdu
+                                ? 'آف لائن فصل معلومات'
+                                : 'OFFLINE CROP GUIDES',
                             style: const TextStyle(
-                              color: AppColors.deepForest,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 11,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
+                              letterSpacing: 0.6,
                             ),
                           ),
                         ),
@@ -122,8 +131,8 @@ class HomeScreen extends StatelessWidget {
                       s.scanHeroTitle,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -141,11 +150,11 @@ class HomeScreen extends StatelessWidget {
                       child: ElevatedButton.icon(
                         onPressed: () => onOpenScan(null),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.sunYellow,
+                          backgroundColor: Colors.white,
                           foregroundColor: AppColors.deepForest,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         icon: const Icon(Icons.camera_alt_rounded, size: 22),
@@ -153,7 +162,7 @@ class HomeScreen extends StatelessWidget {
                           s.scanNowBtn,
                           style: const TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -167,7 +176,7 @@ class HomeScreen extends StatelessWidget {
               EngagementStreakCard(appState: appState),
               const SizedBox(height: 18),
 
-              // 4 Major Pakistani Crops Selector
+              // Supported crop advisory catalogs
               Text(
                 s.selectCropTitle,
                 style: const TextStyle(
@@ -234,23 +243,27 @@ class HomeScreen extends StatelessWidget {
                 )
               else
                 ...recent.map((record) {
+                  final advisory = record.hasValidModelProvenance
+                      ? DiseaseKnowledgeBase.tryGetById(record.diseaseId)
+                      : null;
                   final disease =
-                      DiseaseKnowledgeBase.getById(record.diseaseId);
-                  final pct = (record.confidence * 100).toStringAsFixed(0);
+                      advisory?.crop == record.crop ? advisory : null;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
                       leading: CircleAvatar(
-                        backgroundColor: disease.severity.softBackground,
+                        backgroundColor: disease?.severity.softBackground ??
+                            AppColors.softYellow,
                         child: Icon(
-                          disease.severity.icon,
-                          color: disease.severity.color,
+                          disease?.severity.icon ?? Icons.info_outline_rounded,
+                          color: disease?.severity.color ?? AppColors.darkAmber,
                         ),
                       ),
                       title: Text(
-                        disease.name(isUrdu: isUrdu),
+                        disease?.name(isUrdu: isUrdu) ??
+                            s.unverifiedHistoryTitle,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
@@ -258,22 +271,18 @@ class HomeScreen extends StatelessWidget {
                       ),
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          children: [
-                            SeverityBadge(
-                              severity: disease.severity,
-                              isUrdu: isUrdu,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '$pct%',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                        child: disease == null
+                            ? Text(
+                                s.unverifiedHistoryMessage,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              )
+                            : SeverityBadge(
+                                severity: disease.severity,
+                                isUrdu: isUrdu,
                               ),
-                            ),
-                          ],
-                        ),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {

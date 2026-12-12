@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/disease_knowledge_base.dart';
 import '../models/crop_models.dart';
+import 'model_capability_registry.dart';
 import 'sync_service.dart';
 
 /// Central reactive application state with offline SharedPreferences persistence.
@@ -28,7 +30,7 @@ class AppState extends ChangeNotifier {
   bool _notificationsEnabled = true;
   bool _weatherAlertsEnabled = true;
   bool _autoSyncOnWifi = true;
-  String _serverUrl = 'http://10.0.2.2:8000';
+  String _serverUrl = '';
   FarmerProfile? _farmer;
   List<ScanRecord> _history = [];
   List<ConsultationRequest> _consultations = [];
@@ -62,7 +64,8 @@ class AppState extends ChangeNotifier {
     return _lastCheckInDate == today;
   }
 
-  int get pendingSyncCount => _history.where((r) => !r.synced).length;
+  int get pendingSyncCount =>
+      _history.where((r) => _isEligibleForSync(r) && !r.synced).length;
 
   static List<AppNotificationItem> _defaultNotifications() {
     final now = DateTime.now();
@@ -94,9 +97,9 @@ class AppState extends ChangeNotifier {
         titleUr: 'آف لائن اردو نالج بیس فعال ہے',
         titleEn: 'Offline Urdu Knowledge Base Active',
         bodyUr:
-            'کپاس، گندم، گنا اور مکئی کی تمام 16 کلاسز بغیر انٹرنیٹ فون میں محفوظ ہیں۔',
+            'کپاس، گندم، گنا، مکئی اور لیموں کی 20 رہنمائی کلاسز فون میں دستیاب ہیں۔',
         bodyEn:
-            'All 16 crop classes across Cotton, Wheat, Sugarcane, and Maize are available offline on your device.',
+            '20 advisory classes across Cotton, Wheat, Sugarcane, Maize, and Lemon are available offline on your device.',
         severity: DiseaseSeverity.healthy,
         timestamp: now.subtract(const Duration(days: 1)),
         isRead: true,
@@ -112,7 +115,13 @@ class AppState extends ChangeNotifier {
     _notificationsEnabled = prefs.getBool(_kNotifEnabledKey) ?? true;
     _weatherAlertsEnabled = prefs.getBool(_kWeatherAlertsKey) ?? true;
     _autoSyncOnWifi = prefs.getBool(_kAutoWifiSyncKey) ?? true;
-    _serverUrl = prefs.getString(_kServerUrlKey) ?? 'http://10.0.2.2:8000';
+    final storedServerUrl = prefs.getString(_kServerUrlKey);
+    if (storedServerUrl != null && _isSecureServerUrl(storedServerUrl)) {
+      _serverUrl = storedServerUrl;
+    } else {
+      _serverUrl = '';
+      await prefs.remove(_kServerUrlKey);
+    }
     _streakDays = prefs.getInt(_kStreakCountKey) ?? 1;
     _lastCheckInDate = prefs.getString(_kLastCheckInKey);
 
@@ -128,11 +137,34 @@ class AppState extends ChangeNotifier {
     final historyJson = prefs.getString(_kHistoryKey);
     if (historyJson != null) {
       try {
-        final list = jsonDecode(historyJson) as List<dynamic>;
-        _history = list
-            .map((e) => ScanRecord.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (_) {}
+        final decoded = jsonDecode(historyJson);
+        if (decoded is List) {
+          _history = [];
+          for (var index = 0; index < decoded.length; index++) {
+            try {
+              final item = decoded[index];
+              if (item is! Map<String, dynamic>) {
+                throw const FormatException('History item is not an object');
+              }
+              _history.add(ScanRecord.fromJson(item));
+            } on FormatException catch (error, stackTrace) {
+              debugPrint('Skipping invalid history item $index: $error');
+              debugPrintStack(stackTrace: stackTrace);
+            } on TypeError catch (error, stackTrace) {
+              debugPrint('Skipping invalid history item $index: $error');
+              debugPrintStack(stackTrace: stackTrace);
+            }
+          }
+        } else {
+          debugPrint('Ignoring scan history because it is not a JSON list.');
+        }
+      } on FormatException catch (error, stackTrace) {
+        debugPrint('Could not decode scan history: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      } on TypeError catch (error, stackTrace) {
+        debugPrint('Could not decode scan history: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
     }
 
     final consultJson = prefs.getString(_kConsultationsKey);
@@ -196,13 +228,24 @@ class AppState extends ChangeNotifier {
     await prefs.setBool(_kAutoWifiSyncKey, value);
   }
 
-  Future<void> setServerUrl(String url) async {
+  Future<bool> setServerUrl(String url) async {
     final trimmed = url.trim();
-    if (trimmed.isEmpty) return;
+    if (!_isSecureServerUrl(trimmed)) return false;
     _serverUrl = trimmed;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kServerUrlKey, _serverUrl);
+    return true;
+  }
+
+  bool _isSecureServerUrl(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment;
   }
 
   Future<void> signInFarmer(FarmerProfile profile) async {
@@ -229,6 +272,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> addScanRecord(ScanRecord record) async {
+    if (!_isEligibleForSync(record)) {
+      throw ArgumentError(
+        'Only validated diagnoses with a known disease and model version '
+        'can be stored as confirmed scan records.',
+      );
+    }
     _history.insert(0, record);
     notifyListeners();
     await _persistHistory();
@@ -297,22 +346,33 @@ class AppState extends ChangeNotifier {
     _syncing = true;
     notifyListeners();
 
-    final pending = _history.where((r) => !r.synced).toList();
-    final result = await _syncService.syncPendingRecords(
-      baseUrl: _serverUrl,
-      farmer: _farmer,
-      pendingRecords: pending,
-      simulateOffline: _simulateOffline,
-    );
+    try {
+      final pending =
+          _history.where((r) => _isEligibleForSync(r) && !r.synced).toList();
+      final result = await _syncService.syncPendingRecords(
+        baseUrl: _serverUrl,
+        farmer: _farmer,
+        pendingRecords: pending,
+        simulateOffline: _simulateOffline,
+        // The app has no authenticated backend or explicit sync-consent flow.
+        authToken: null,
+        hasPrivacyConsent: false,
+      );
 
-    if (result.syncedCount > 0) {
-      _history = _history.map((r) => r.copyWith(synced: true)).toList();
-      await _persistHistory();
+      if (result.syncedCount > 0) {
+        final syncedIds = pending.map((r) => r.id).toSet();
+        _history = _history
+            .map(
+              (r) => syncedIds.contains(r.id) ? r.copyWith(synced: true) : r,
+            )
+            .toList();
+        await _persistHistory();
+      }
+      return result;
+    } finally {
+      _syncing = false;
+      notifyListeners();
     }
-
-    _syncing = false;
-    notifyListeners();
-    return result;
   }
 
   Future<void> _persistHistory() async {
@@ -321,6 +381,29 @@ class AppState extends ChangeNotifier {
       _kHistoryKey,
       jsonEncode(_history.map((e) => e.toJson()).toList()),
     );
+  }
+
+  bool _isEligibleForSync(ScanRecord record) {
+    if (!ModelCapabilityRegistry.allowsModelVersion(
+      record.diseaseId,
+      record.modelVersion,
+    )) {
+      return false;
+    }
+    final advisory = DiseaseKnowledgeBase.tryGetById(record.diseaseId);
+    final diagnosisIsValid = record.hasValidModelProvenance &&
+        advisory != null &&
+        advisory.crop == record.crop;
+    if (!diagnosisIsValid) return false;
+    return record.topCandidates.every((candidate) {
+      final candidateAdvisory =
+          DiseaseKnowledgeBase.tryGetById(candidate.diseaseId);
+      return candidateAdvisory != null &&
+          candidateAdvisory.crop == record.crop &&
+          candidate.confidence.isFinite &&
+          candidate.confidence >= 0 &&
+          candidate.confidence <= 1;
+    });
   }
 
   String _todayIso() {

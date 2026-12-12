@@ -1,7 +1,7 @@
 {
-  "kb_version": "1.0.0",
+  "kb_version": "1.1.0",
   "languages": ["ur", "en"],
-  "crops": ["cotton", "wheat", "sugarcane", "maize"],
-  "total_classes": 16,
+  "crops": ["cotton", "wheat", "sugarcane", "maize", "lemon"],
+  "total_classes": 20,
   "target_model": "MobileNetV2 / MobileNetV3 (TFLite)"
 }

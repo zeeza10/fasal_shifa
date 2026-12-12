@@ -20,16 +20,9 @@ class EngagementStreakCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.softYellow, AppColors.softOrange],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.amberGold.withValues(alpha: 0.65),
-          width: 1.5,
-        ),
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderLight),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -41,7 +34,7 @@ class EngagementStreakCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.harvestOrange,
+                  color: AppColors.deepGreen,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -49,7 +42,7 @@ class EngagementStreakCard extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.local_fire_department_rounded,
-                      color: AppColors.sunYellow,
+                      color: AppColors.goldenYellow,
                       size: 16,
                     ),
                     const SizedBox(width: 4),
@@ -71,8 +64,8 @@ class EngagementStreakCard extends StatelessWidget {
                 child: Text(
                   s.dailyStreakTitle,
                   style: const TextStyle(
-                    color: AppColors.darkAmber,
-                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
@@ -83,7 +76,7 @@ class EngagementStreakCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.85),
+              color: AppColors.offWhite,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(

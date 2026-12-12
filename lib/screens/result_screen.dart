@@ -1,10 +1,12 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/theme/app_colors.dart';
 import '../data/disease_knowledge_base.dart';
 import '../models/crop_models.dart';
 import '../services/app_state.dart';
+import '../services/diagnosis_pdf_service.dart';
 import '../widgets/severity_badge.dart';
 import 'advisory_screen.dart';
 
@@ -28,7 +30,46 @@ class ResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUrdu = appState.isUrdu;
     final s = AppStrings(isUrdu: isUrdu);
-    final disease = DiseaseKnowledgeBase.getById(record.diseaseId);
+    final advisory = record.hasValidModelProvenance
+        ? DiseaseKnowledgeBase.tryGetById(record.diseaseId)
+        : null;
+    final crop = record.crop;
+    final disease = crop != null && advisory?.crop == crop ? advisory : null;
+    if (disease == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(s.resultTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 52,
+                  color: AppColors.harvestOrange,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  s.unverifiedDiagnosisNotice,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(s.navHistory),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final sev = disease.severity;
     final confPct = (record.confidence * 100).toStringAsFixed(1);
 
@@ -77,7 +118,7 @@ class ResultScreen extends StatelessWidget {
                     Chip(
                       backgroundColor: Colors.white,
                       label: Text(
-                        record.crop.label(isUrdu: isUrdu),
+                        crop!.label(isUrdu: isUrdu),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -143,6 +184,16 @@ class ResultScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
+          SizedBox(
+            height: 50,
+            child: OutlinedButton.icon(
+              onPressed: () => _sharePdf(context, disease, s),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: Text(s.pdfReportBtn),
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // Primary CTA to Urdu Treatment Advisory
           SizedBox(
             height: 54,
@@ -192,7 +243,11 @@ class ResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   ...record.topCandidates.map((cand) {
-                    final item = DiseaseKnowledgeBase.getById(cand.diseaseId);
+                    final item =
+                        DiseaseKnowledgeBase.tryGetById(cand.diseaseId);
+                    if (item == null || item.crop != record.crop) {
+                      return const SizedBox.shrink();
+                    }
                     final pct = (cand.confidence * 100).toStringAsFixed(1);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -289,5 +344,48 @@ class ResultScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _sharePdf(
+    BuildContext context,
+    DiseaseAdvisory disease,
+    AppStrings strings,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text(strings.pdfPreparingMessage)),
+    );
+
+    try {
+      final bytes = await DiagnosisPdfService().generate(
+        record: record,
+        disease: disease,
+        isUrdu: appState.isUrdu,
+        imageBytes: previewBytes,
+        farmerName: appState.farmer?.name,
+        district: appState.farmer?.district,
+        inferenceMs: inferenceMs,
+        engineMode: engineMode,
+      );
+      if (!context.mounted) return;
+
+      messenger.hideCurrentSnackBar();
+      final shared = await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'FasalShifa-report-${record.id}.pdf',
+        subject: strings.reportTitle,
+      );
+      if (!context.mounted || shared) return;
+
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.pdfShareCancelled)),
+      );
+    } on Exception {
+      if (!context.mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.pdfGenerationFailed)),
+      );
+    }
   }
 }

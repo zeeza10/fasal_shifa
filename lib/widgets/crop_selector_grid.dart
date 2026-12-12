@@ -35,19 +35,21 @@ class CropSelectorGrid extends StatelessWidget {
 
         return Material(
           color: isSelected
-              ? accent.withValues(alpha: 0.14)
+              ? accent.withValues(alpha: 0.09)
               : AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             onTap: () => onSelect(crop),
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? accent : AppColors.borderLight,
-                  width: isSelected ? 2.2 : 1,
+                  color: isSelected
+                      ? accent.withValues(alpha: 0.75)
+                      : AppColors.borderLight,
+                  width: isSelected ? 1.5 : 1,
                 ),
               ),
               child: Column(
@@ -79,8 +81,8 @@ class CropSelectorGrid extends StatelessWidget {
                       Text(
                         crop.label(isUrdu: isUrdu),
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
                           color: AppColors.textPrimary,
                         ),
                       ),

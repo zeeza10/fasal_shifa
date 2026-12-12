@@ -41,7 +41,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final s = AppStrings(isUrdu: isUrdu);
 
     final filtered = widget.appState.history.where((record) {
-      final d = DiseaseKnowledgeBase.getById(record.diseaseId);
+      if (_filter == 'all') return true;
+      if (!record.hasValidModelProvenance) {
+        return false;
+      }
+      final d = DiseaseKnowledgeBase.tryGetById(record.diseaseId);
+      if (d == null || d.crop != record.crop) return false;
       if (_filter == 'healthy') return d.severity == DiseaseSeverity.healthy;
       if (_filter == 'care') return d.severity != DiseaseSeverity.healthy;
       return true;
@@ -110,9 +115,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final record = filtered[index];
+                    final advisory = record.hasValidModelProvenance
+                        ? DiseaseKnowledgeBase.tryGetById(record.diseaseId)
+                        : null;
                     final disease =
-                        DiseaseKnowledgeBase.getById(record.diseaseId);
-                    final pct = (record.confidence * 100).toStringAsFixed(0);
+                        advisory?.crop == record.crop ? advisory : null;
                     final dateStr =
                         DateFormat('dd MMM, hh:mm a').format(record.timestamp);
 
@@ -121,14 +128,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
                         leading: CircleAvatar(
-                          backgroundColor: disease.severity.softBackground,
+                          backgroundColor: disease?.severity.softBackground ??
+                              AppColors.softYellow,
                           child: Icon(
-                            disease.severity.icon,
-                            color: disease.severity.color,
+                            disease?.severity.icon ??
+                                Icons.info_outline_rounded,
+                            color:
+                                disease?.severity.color ?? AppColors.darkAmber,
                           ),
                         ),
                         title: Text(
-                          disease.name(isUrdu: isUrdu),
+                          disease?.name(isUrdu: isUrdu) ??
+                              s.unverifiedHistoryTitle,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -138,43 +149,58 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                SeverityBadge(
-                                  severity: disease.severity,
-                                  isUrdu: isUrdu,
+                            if (disease == null)
+                              Text(
+                                s.unverifiedHistoryMessage,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
                                 ),
-                                Text(
-                                  '${record.crop.label(isUrdu: isUrdu)} • $pct%',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                              )
+                            else ...[
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  SeverityBadge(
+                                    severity: disease.severity,
+                                    isUrdu: isUrdu,
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(
-                                  record.synced
-                                      ? Icons.cloud_done_rounded
-                                      : Icons.cloud_off_rounded,
-                                  size: 14,
-                                  color: record.synced
-                                      ? AppColors.primaryGreen
-                                      : AppColors.darkAmber,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  '${record.synced ? s.syncedLabel : s.pendingSyncLabel} • $dateStr',
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                              ],
-                            ),
+                                  Text(
+                                    '${record.crop!.label(isUrdu: isUrdu)} • ${(record.confidence * 100).toStringAsFixed(0)}%',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(
+                                    record.synced
+                                        ? Icons.cloud_done_rounded
+                                        : Icons.cloud_off_rounded,
+                                    size: 14,
+                                    color: record.synced
+                                        ? AppColors.primaryGreen
+                                        : AppColors.darkAmber,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '${record.synced ? s.syncedLabel : s.pendingSyncLabel} • $dateStr',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (disease == null) ...[
+                              const SizedBox(height: 6),
+                              Text(dateStr,
+                                  style: const TextStyle(fontSize: 11.5)),
+                            ],
                           ],
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),

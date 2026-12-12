@@ -123,21 +123,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             child: TextField(
                               controller: _serverCtrl,
                               decoration: const InputDecoration(
-                                hintText: 'http://10.0.2.2:8000',
+                                hintText: 'https://api.example.com',
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton(
                             onPressed: () async {
-                              await widget.appState
+                              final saved = await widget.appState
                                   .setServerUrl(_serverCtrl.text);
                               if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    isUrdu ? 'محفوظ کر لیا گیا' : 'Saved',
-                                  ),
+                                  content: Text(saved
+                                      ? isUrdu
+                                          ? 'محفوظ کر لیا گیا'
+                                          : 'Saved'
+                                      : s.serverUrlHttpsRequired),
                                 ),
                               );
                             },
@@ -173,8 +175,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 6),
                     Text(
                       isUrdu
-                          ? 'فصلیں: کپاس، گندم، گنا، مکئی (16 کلاسز) • آف لائن اردو نالج بیس'
-                          : 'Crops: Cotton, Wheat, Sugarcane, Maize (16 Classes) • Offline Urdu KB v1.0',
+                          ? 'فصلوں کی رہنمائی: کپاس، گندم، گنا، مکئی، لیموں (20 معلوماتی کلاسز) • اے آئی تشخیص موجود نہیں'
+                          : 'Crop guides: Cotton, Wheat, Sugarcane, Maize, Lemon (20 advisory classes) • No AI diagnosis model installed',
                       style: const TextStyle(fontSize: 12.5),
                     ),
                   ],

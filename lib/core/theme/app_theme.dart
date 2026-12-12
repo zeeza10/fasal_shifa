@@ -30,9 +30,12 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.deepGreen,
         primary: AppColors.deepGreen,
+        onPrimary: AppColors.white,
         secondary: AppColors.vibrantOrange,
+        onSecondary: AppColors.white,
         tertiary: AppColors.goldenYellow,
         error: AppColors.alertRed,
+        onError: AppColors.white,
         surface: AppColors.white,
       ),
       scaffoldBackgroundColor: AppColors.offWhite,
@@ -66,25 +69,29 @@ class AppTheme {
     return base.copyWith(
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.deepGreen,
-        foregroundColor: AppColors.white,
+        backgroundColor: AppColors.white,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 1,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: isUrdu ? urduFontFamily : null,
-          color: AppColors.white,
+          color: AppColors.textPrimary,
           fontSize: isUrdu ? 18 : 19,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           height: isUrdu ? 1.7 : 1.25,
         ),
       ),
       cardTheme: CardThemeData(
         color: AppColors.white,
-        elevation: 2,
-        shadowColor: AppColors.deepGreen.withValues(alpha: 0.08),
+        elevation: 0,
+        shadowColor: AppColors.deepGreen.withValues(alpha: 0.04),
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.borderLight, width: 1),
+          side: const BorderSide(color: AppColors.borderLight),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -92,17 +99,14 @@ class AppTheme {
           backgroundColor: AppColors.deepGreen,
           foregroundColor: AppColors.white,
           elevation: 0,
-          padding: EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: isUrdu ? 12 : 14,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: TextStyle(
             fontFamily: isUrdu ? urduFontFamily : null,
-            fontWeight: FontWeight.w700,
-            fontSize: isUrdu ? 15 : 15,
+            fontWeight: FontWeight.w600,
+            fontSize: 14.5,
             height: isUrdu ? 1.65 : 1.25,
           ),
         ),
@@ -111,31 +115,55 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.deepGreen,
           side: const BorderSide(color: AppColors.borderLight, width: 1.3),
-          padding: EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: isUrdu ? 12 : 14,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: TextStyle(
             fontFamily: isUrdu ? urduFontFamily : null,
-            fontWeight: FontWeight.w700,
-            fontSize: isUrdu ? 14 : 14,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
             height: isUrdu ? 1.65 : 1.25,
           ),
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: AppColors.white,
+        indicatorColor: AppColors.softGreen,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>(
+          (states) => TextStyle(
+            fontFamily: isUrdu ? urduFontFamily : null,
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.deepGreen
+                : AppColors.textSecondary,
+          ),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: AppColors.white,
+        selectedColor: AppColors.softGreen,
+        side: const BorderSide(color: AppColors.borderLight),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        labelStyle: TextStyle(
+          fontFamily: isUrdu ? urduFontFamily : null,
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
+        fillColor: AppColors.offWhite,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.borderLight),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -143,11 +171,27 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.deepGreen, width: 2),
+          borderSide:
+              const BorderSide(color: AppColors.primaryGreen, width: 1.5),
         ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.alertRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.alertRed, width: 1.5),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.borderLight,
+        thickness: 1,
+        space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.deepGreen,
+        contentTextStyle: const TextStyle(color: AppColors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );

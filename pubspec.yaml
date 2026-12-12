@@ -1,5 +1,5 @@
 name: fasal_shifa
-description: "FasalShifa (فصل شفا) — AI-Based Crop Disease Detection and Urdu Treatment Advisory System for Farmers in Pakistan."
+description: "FasalShifa (فصل شفا) — Offline Crop Information and Urdu Advisory App for Farmers in Pakistan."
 publish_to: "none"
 version: 1.0.0+1
 
@@ -17,11 +17,16 @@ dependencies:
   intl: ^0.20.3
   path_provider: ^2.1.4
   shared_preferences: ^2.3.2
+  tflite_flutter: ^0.12.1
 
   material_ui: any
   cupertino_ui: any
+  pdf: ">=3.11.3 <3.12.0"
+  printing: 5.13.4
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^4.0.0
 

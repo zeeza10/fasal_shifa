@@ -6,6 +6,7 @@ enum CropType {
   wheat,
   sugarcane,
   maize,
+  lemon,
 }
 
 extension CropTypeX on CropType {
@@ -21,6 +22,8 @@ extension CropTypeX on CropType {
         return isUrdu ? 'گنا' : 'Sugarcane';
       case CropType.maize:
         return isUrdu ? 'مکئی' : 'Maize';
+      case CropType.lemon:
+        return isUrdu ? 'لیموں' : 'Lemon (Citrus)';
     }
   }
 
@@ -34,6 +37,8 @@ extension CropTypeX on CropType {
         return 'Sugarcane • گنا';
       case CropType.maize:
         return 'Maize • مکئی';
+      case CropType.lemon:
+        return 'Lemon • لیموں';
     }
   }
 
@@ -47,6 +52,10 @@ extension CropTypeX on CropType {
         return isUrdu ? 'بہاریہ و ستمبر کاشت' : 'Spring & Autumn (Feb / Sep)';
       case CropType.maize:
         return isUrdu ? 'بہاریہ و خزاں (دو فصلی)' : 'Spring & Autumn (Dual)';
+      case CropType.lemon:
+        return isUrdu
+            ? 'سال بھر؛ مقامی موسم کے مطابق'
+            : 'Year-round; seasonal flushes';
     }
   }
 
@@ -68,6 +77,10 @@ extension CropTypeX on CropType {
         return isUrdu
             ? 'ساہیوال، اوکاڑہ، قصور، چارسدہ'
             : 'Sahiwal, Okara, Kasur, Charsadda';
+      case CropType.lemon:
+        return isUrdu
+            ? 'پنجاب، سندھ اور مقامی باغات'
+            : 'Punjab, Sindh & local orchards';
     }
   }
 
@@ -89,6 +102,10 @@ extension CropTypeX on CropType {
         return isUrdu
             ? 'غلہ اور چارے کی اہم فصل؛ عام کنگی، سرمئی دھبے اور شمالی پتا جھلساؤ کے لیے باقاعدہ نگرانی ضروری ہے۔'
             : 'High-yield grain and silage crop; timely checks prevent common rust, gray leaf spot, and northern leaf blight.';
+      case CropType.lemon:
+        return isUrdu
+            ? 'ترشاوہ باغات میں کینکر، سٹرس گریننگ اور پتوں کے دھبوں کی نگرانی کریں؛ درست تشخیص کے لیے پورے پودے اور پھل بھی دیکھیں۔'
+            : 'Scout citrus orchards for canker, greening and leaf spots; confirm leaf findings against whole-tree and fruit symptoms.';
     }
   }
 
@@ -102,6 +119,8 @@ extension CropTypeX on CropType {
         return isUrdu ? '26°C – 34°C' : '26°C – 34°C';
       case CropType.maize:
         return isUrdu ? '20°C – 30°C' : '20°C – 30°C';
+      case CropType.lemon:
+        return isUrdu ? '22°C – 32°C' : '22°C – 32°C';
     }
   }
 
@@ -115,6 +134,8 @@ extension CropTypeX on CropType {
         return Icons.forest_rounded;
       case CropType.maize:
         return Icons.eco_rounded;
+      case CropType.lemon:
+        return Icons.local_florist_rounded;
     }
   }
 
@@ -128,6 +149,8 @@ extension CropTypeX on CropType {
         return AppColors.harvestOrange;
       case CropType.maize:
         return AppColors.vibrantLeaf;
+      case CropType.lemon:
+        return AppColors.amberGold;
     }
   }
 }
@@ -291,7 +314,8 @@ class PredictionCandidate {
 
 class ScanRecord {
   final String id;
-  final CropType crop;
+  final CropType? crop;
+  final String? unrecognizedCropId;
   final String diseaseId;
   final double confidence;
   final List<PredictionCandidate> topCandidates;
@@ -299,10 +323,13 @@ class ScanRecord {
   final String? imagePath;
   final String sourceLabel;
   final bool synced;
+  final bool diagnosisValidated;
+  final String? modelVersion;
 
   const ScanRecord({
     required this.id,
     required this.crop,
+    this.unrecognizedCropId,
     required this.diseaseId,
     required this.confidence,
     required this.topCandidates,
@@ -310,11 +337,22 @@ class ScanRecord {
     this.imagePath,
     required this.sourceLabel,
     this.synced = false,
+    this.diagnosisValidated = false,
+    this.modelVersion,
   });
+
+  bool get hasValidModelProvenance =>
+      diagnosisValidated &&
+      crop != null &&
+      modelVersion?.trim().isNotEmpty == true &&
+      confidence.isFinite &&
+      confidence >= 0 &&
+      confidence <= 1;
 
   ScanRecord copyWith({bool? synced}) => ScanRecord(
         id: id,
         crop: crop,
+        unrecognizedCropId: unrecognizedCropId,
         diseaseId: diseaseId,
         confidence: confidence,
         topCandidates: topCandidates,
@@ -322,11 +360,13 @@ class ScanRecord {
         imagePath: imagePath,
         sourceLabel: sourceLabel,
         synced: synced ?? this.synced,
+        diagnosisValidated: diagnosisValidated,
+        modelVersion: modelVersion,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'crop': crop.id,
+        'crop': crop?.id ?? unrecognizedCropId,
         'diseaseId': diseaseId,
         'confidence': confidence,
         'topCandidates': topCandidates.map((e) => e.toJson()).toList(),
@@ -334,24 +374,39 @@ class ScanRecord {
         'imagePath': imagePath,
         'sourceLabel': sourceLabel,
         'synced': synced,
+        'diagnosisValidated': diagnosisValidated,
+        'modelVersion': modelVersion,
       };
 
-  factory ScanRecord.fromJson(Map<String, dynamic> json) => ScanRecord(
-        id: json['id'] as String,
-        crop: CropType.values.firstWhere(
-          (c) => c.id == json['crop'],
-          orElse: () => CropType.cotton,
-        ),
-        diseaseId: json['diseaseId'] as String,
-        confidence: (json['confidence'] as num).toDouble(),
-        topCandidates: (json['topCandidates'] as List<dynamic>? ?? [])
-            .map((e) => PredictionCandidate.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        timestamp: DateTime.parse(json['timestamp'] as String),
-        imagePath: json['imagePath'] as String?,
-        sourceLabel: json['sourceLabel'] as String? ?? 'Camera',
-        synced: json['synced'] as bool? ?? false,
-      );
+  factory ScanRecord.fromJson(Map<String, dynamic> json) {
+    final cropId = json['crop'] as String?;
+    CropType? crop;
+    for (final value in CropType.values) {
+      if (value.id == cropId) {
+        crop = value;
+        break;
+      }
+    }
+    return ScanRecord(
+      id: json['id'] as String,
+      crop: crop,
+      unrecognizedCropId: crop == null ? cropId : null,
+      diseaseId: json['diseaseId'] as String,
+      confidence: (json['confidence'] as num).toDouble(),
+      topCandidates: (json['topCandidates'] as List<dynamic>? ?? [])
+          .map((e) => PredictionCandidate.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      timestamp: DateTime.parse(json['timestamp'] as String),
+      imagePath: json['imagePath'] as String?,
+      sourceLabel: json['sourceLabel'] as String? ?? 'Camera',
+      synced: json['synced'] as bool? ?? false,
+      diagnosisValidated:
+          crop != null && (json['diagnosisValidated'] as bool? ?? false)
+              ? true
+              : false,
+      modelVersion: crop == null ? null : json['modelVersion'] as String?,
+    );
+  }
 }
 
 class FarmerProfile {
@@ -404,15 +459,15 @@ class FarmerProfile {
         district: json['district'] as String? ?? 'Punjab',
         isGuest: json['isGuest'] as bool? ?? false,
         farmAcres: json['farmAcres'] as String? ?? '5',
-        preferredCrops: (json['preferredCrops'] as List<dynamic>? ??
-                ['cotton', 'wheat'])
-            .map(
-              (id) => CropType.values.firstWhere(
-                (c) => c.id == id,
-                orElse: () => CropType.cotton,
-              ),
-            )
-            .toList(),
+        preferredCrops:
+            (json['preferredCrops'] as List<dynamic>? ?? ['cotton', 'wheat'])
+                .map(
+                  (id) => CropType.values.firstWhere(
+                    (c) => c.id == id,
+                    orElse: () => CropType.cotton,
+                  ),
+                )
+                .toList(),
       );
 }
 

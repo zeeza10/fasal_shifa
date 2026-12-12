@@ -1,16 +1,16 @@
-import 'dart:typed_data';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/l10n/app_strings.dart';
 import '../core/theme/app_colors.dart';
-import '../data/disease_knowledge_base.dart';
 import '../models/crop_models.dart';
 import '../services/app_state.dart';
 import '../services/disease_detector_service.dart';
+import '../services/model_capability_registry.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/crop_selector_grid.dart';
-import '../widgets/severity_badge.dart';
 import 'result_screen.dart';
 
 class ScanScreen extends StatefulWidget {
@@ -33,8 +33,6 @@ class _ScanScreenState extends State<ScanScreen> {
 
   late CropType _selectedCrop;
   Uint8List? _imageBytes;
-  String? _imagePath;
-  String? _selectedDemoDiseaseId;
   bool _analyzing = false;
 
   @override
@@ -44,19 +42,68 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   @override
+  void dispose() {
+    _detector.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant ScanScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialCrop != null &&
         widget.initialCrop != oldWidget.initialCrop) {
       _selectedCrop = widget.initialCrop!;
-      _selectedDemoDiseaseId = null;
+      _imageBytes = null;
     }
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _chooseCamera() async {
+    final camera = await showModalBottomSheet<CameraDevice>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        final strings = AppStrings(isUrdu: widget.appState.isUrdu);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    strings.cameraChoiceTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_rear_outlined),
+                  title: Text(strings.rearCameraLabel),
+                  onTap: () => Navigator.pop(context, CameraDevice.rear),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_front_outlined),
+                  title: Text(strings.frontCameraLabel),
+                  onTap: () => Navigator.pop(context, CameraDevice.front),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (camera == null || !mounted) return;
+    await _pickImage(ImageSource.camera, preferredCameraDevice: camera);
+  }
+
+  Future<void> _pickImage(
+    ImageSource source, {
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+  }) async {
     try {
       final file = await _picker.pickImage(
         source: source,
+        preferredCameraDevice: preferredCameraDevice,
         maxWidth: 1024,
         imageQuality: 90,
       );
@@ -64,22 +111,29 @@ class _ScanScreenState extends State<ScanScreen> {
       final bytes = await file.readAsBytes();
       setState(() {
         _imageBytes = bytes;
-        _imagePath = file.path;
-        _selectedDemoDiseaseId = null;
       });
-    } catch (_) {
-      if (!mounted) return;
-      final isUrdu = widget.appState.isUrdu;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.harvestOrange,
-          content: Text(
-            isUrdu
-                ? 'کیمرہ دستیاب نہیں؛ آپ نیچے نمونہ پتے منتخب کر کے ٹیسٹ کر سکتے ہیں'
-                : 'Camera/gallery unavailable on this device—use Quick Test Samples below!',
-          ),
+    } on PlatformException catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'FasalShifa image picker',
         ),
       );
+      if (!mounted) return;
+      _showDetectionError(AppStrings(isUrdu: widget.appState.isUrdu)
+          .imagePickerUnavailableMessage);
+    } on FileSystemException catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'FasalShifa image picker',
+        ),
+      );
+      if (!mounted) return;
+      _showDetectionError(
+          AppStrings(isUrdu: widget.appState.isUrdu).imageReadFailedMessage);
     }
   }
 
@@ -87,30 +141,43 @@ class _ScanScreenState extends State<ScanScreen> {
     if (_analyzing) return;
     setState(() => _analyzing = true);
 
-    final output = await _detector.detect(
-      crop: _selectedCrop,
-      imageBytes: _imageBytes,
-      imagePath: _imagePath,
-      demoDiseaseId: _selectedDemoDiseaseId,
-      sourceLabel: _selectedDemoDiseaseId != null
-          ? 'Demo Sample'
-          : (_imageBytes != null ? 'Leaf Photo' : 'Quick Scan'),
-    );
+    final strings = AppStrings(isUrdu: widget.appState.isUrdu);
+    try {
+      final output = await _detector.detect(imageBytes: _imageBytes);
+      if (!output.hasConfirmedDiagnosis || output.record == null) {
+        _showDetectionError(
+          strings.detectionReasonMessage(
+            output.rejectionReason?.name ?? 'pipelineNotValidated',
+          ),
+        );
+        return;
+      }
 
-    await widget.appState.addScanRecord(output.record);
+      final record = output.record!;
+      await widget.appState.addScanRecord(record);
 
-    if (!mounted) return;
-    setState(() => _analyzing = false);
-
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ResultScreen(
-          appState: widget.appState,
-          record: output.record,
-          inferenceMs: output.inferenceMs,
-          engineMode: output.engineMode,
-          previewBytes: _imageBytes,
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ResultScreen(
+            appState: widget.appState,
+            record: record,
+            inferenceMs: output.inferenceTimeMs,
+            engineMode: record.modelVersion!,
+            previewBytes: _imageBytes,
+          ),
         ),
+      );
+    } finally {
+      if (mounted) setState(() => _analyzing = false);
+    }
+  }
+
+  void _showDetectionError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.harvestOrange,
+        content: Text(message),
       ),
     );
   }
@@ -119,7 +186,8 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     final isUrdu = widget.appState.isUrdu;
     final s = AppStrings(isUrdu: isUrdu);
-    final cropDiseases = DiseaseKnowledgeBase.byCrop(_selectedCrop);
+    final canDiagnoseSelectedCrop =
+        ModelCapabilityRegistry.canDiagnoseCrop(_selectedCrop);
 
     return Column(
       children: [
@@ -142,10 +210,42 @@ class _ScanScreenState extends State<ScanScreen> {
                 onSelect: (crop) {
                   setState(() {
                     _selectedCrop = crop;
-                    _selectedDemoDiseaseId = null;
+                    _imageBytes = null;
                   });
                 },
               ),
+              if (!canDiagnoseSelectedCrop) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.softYellow,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.amberGold.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        color: AppColors.darkAmber,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          s.scanCapabilityNotice,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               Text(
                 s.step2CaptureLeaf,
@@ -183,7 +283,6 @@ class _ScanScreenState extends State<ScanScreen> {
                                     color: Colors.white),
                                 onPressed: () => setState(() {
                                   _imageBytes = null;
-                                  _imagePath = null;
                                 }),
                               ),
                             ),
@@ -210,13 +309,7 @@ class _ScanScreenState extends State<ScanScreen> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                _selectedDemoDiseaseId != null
-                                    ? DiseaseKnowledgeBase.getById(
-                                            _selectedDemoDiseaseId!)
-                                        .name(isUrdu: isUrdu)
-                                    : (isUrdu
-                                        ? 'کیمرہ یا گیلری سے پتے کی تصویر منتخب کریں'
-                                        : 'Capture a clear leaf photo or pick a test sample'),
+                                s.capturePhotoPrompt,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
@@ -230,11 +323,31 @@ class _ScanScreenState extends State<ScanScreen> {
               ),
               const SizedBox(height: 12),
 
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.softYellow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.amberGold.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Text(
+                  s.modelUnavailableMessage,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
               Row(
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () => _pickImage(ImageSource.camera),
+                      onPressed: _chooseCamera,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.harvestOrange,
                       ),
@@ -254,62 +367,6 @@ class _ScanScreenState extends State<ScanScreen> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 16),
-
-              // Quick Test Samples (for immediate testing & professor demo)
-              Text(
-                s.demoSamplesTitle,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: cropDiseases.map((disease) {
-                  final active = _selectedDemoDiseaseId == disease.id;
-                  return ChoiceChip(
-                    selected: active,
-                    selectedColor: disease.severity.softBackground,
-                    side: BorderSide(
-                      color: active
-                          ? disease.severity.color
-                          : AppColors.borderLight,
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          disease.severity.icon,
-                          size: 16,
-                          color: disease.severity.color,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          disease.name(isUrdu: isUrdu),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: active
-                                ? disease.severity.textOnSoft
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        _selectedDemoDiseaseId = disease.id;
-                        _imageBytes = null;
-                        _imagePath = null;
-                      });
-                    },
-                  );
-                }).toList(),
               ),
               const SizedBox(height: 16),
 

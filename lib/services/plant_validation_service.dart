@@ -1,0 +1,309 @@
+import 'package:flutter/foundation.dart';
+import 'package:tflite_flutter/tflite_flutter.dart';
+
+import 'model_input_preprocessor.dart';
+
+enum PlantValidationStatus { plant, nonPlant, inconclusive, unavailable }
+
+enum PlantValidationIssue {
+  modelMissing,
+  modelLoadFailed,
+  modelInferenceFailed,
+  modelVersionMismatch,
+  invalidModelOutput,
+  lowConfidence,
+}
+
+class PlantValidationResult {
+  const PlantValidationResult({
+    required this.status,
+    this.confidence,
+    this.modelVersion,
+    this.issue,
+  });
+
+  const PlantValidationResult.unavailable(PlantValidationIssue issue)
+      : this(status: PlantValidationStatus.unavailable, issue: issue);
+
+  final PlantValidationStatus status;
+  final double? confidence;
+  final String? modelVersion;
+  final PlantValidationIssue? issue;
+}
+
+class TfliteModelLoadException implements Exception {
+  const TfliteModelLoadException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'TfliteModelLoadException: $message';
+}
+
+class TfliteModelInferenceException implements Exception {
+  const TfliteModelInferenceException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'TfliteModelInferenceException: $message';
+}
+
+abstract class PlantClassifierBackend {
+  const PlantClassifierBackend();
+
+  Future<PlantValidationResult> classify(Uint8List imageBytes);
+
+  void dispose() {}
+}
+
+class MissingPlantClassifierBackend extends PlantClassifierBackend {
+  const MissingPlantClassifierBackend();
+
+  @override
+  Future<PlantValidationResult> classify(Uint8List imageBytes) async =>
+      const PlantValidationResult.unavailable(
+        PlantValidationIssue.modelMissing,
+      );
+}
+
+class PlantValidationService {
+  PlantValidationService({
+    PlantClassifierBackend? backend,
+    this.expectedModelVersion,
+  }) : _backend = backend ?? const MissingPlantClassifierBackend();
+
+  final PlantClassifierBackend _backend;
+  final String? expectedModelVersion;
+
+  Future<PlantValidationResult> validate(Uint8List imageBytes) async {
+    late final PlantValidationResult result;
+    try {
+      result = await _backend.classify(imageBytes);
+    } on TfliteModelLoadException {
+      return const PlantValidationResult.unavailable(
+        PlantValidationIssue.modelLoadFailed,
+      );
+    } on TfliteModelInferenceException {
+      return const PlantValidationResult.unavailable(
+        PlantValidationIssue.modelInferenceFailed,
+      );
+    }
+
+    if (result.status == PlantValidationStatus.unavailable) return result;
+    final confidence = result.confidence;
+    final version = result.modelVersion?.trim();
+    if (confidence == null ||
+        !confidence.isFinite ||
+        confidence < 0 ||
+        confidence > 1 ||
+        version == null ||
+        version.isEmpty) {
+      return const PlantValidationResult.unavailable(
+        PlantValidationIssue.invalidModelOutput,
+      );
+    }
+    if (expectedModelVersion != null && version != expectedModelVersion) {
+      return const PlantValidationResult.unavailable(
+        PlantValidationIssue.modelVersionMismatch,
+      );
+    }
+    return result;
+  }
+
+  void dispose() => _backend.dispose();
+}
+
+typedef TfliteInterpreterLoader = Future<Interpreter> Function(
+  String assetPath,
+);
+
+class TflitePlantClassifierBackend extends PlantClassifierBackend {
+  TflitePlantClassifierBackend({
+    required this.modelVersion,
+    required this.nonPlantThreshold,
+    required this.plantThreshold,
+    TfliteInterpreterLoader? interpreterLoader,
+    ModelInputPreprocessor? preprocessor,
+  })  : _interpreterLoader = interpreterLoader ??
+            ((assetPath) => Interpreter.fromAsset(assetPath)),
+        _preprocessor = preprocessor ?? ModelInputPreprocessor() {
+    if (modelVersion.trim().isEmpty) {
+      throw ArgumentError.value(modelVersion, 'modelVersion');
+    }
+    if (!_isThreshold(nonPlantThreshold) || !_isThreshold(plantThreshold)) {
+      throw ArgumentError(
+          'Decision thresholds must be finite values >0.5 and <=1.');
+    }
+  }
+
+  static const String modelAsset =
+      'assets/models/plant_nonplant_classifier.tflite';
+  static const List<int> inputShape = [1, 224, 224, 3];
+  static const List<int> outputShape = [1, 2];
+
+  final String modelVersion;
+  final double nonPlantThreshold;
+  final double plantThreshold;
+  final TfliteInterpreterLoader _interpreterLoader;
+  final ModelInputPreprocessor _preprocessor;
+  Interpreter? _interpreter;
+  Future<Interpreter>? _loading;
+  bool _disposed = false;
+
+  static bool _isThreshold(double value) =>
+      value.isFinite && value > 0.5 && value <= 1;
+
+  Future<Interpreter> _getInterpreter() {
+    if (_disposed) {
+      throw const TfliteModelLoadException('Backend has been disposed.');
+    }
+    final interpreter = _interpreter;
+    if (interpreter != null) {
+      return Future.value(interpreter);
+    }
+    return _loading ??= _loadInterpreter();
+  }
+
+  Future<Interpreter> _loadInterpreter() async {
+    late final Interpreter interpreter;
+    try {
+      interpreter = await _interpreterLoader(modelAsset);
+    } on FlutterError catch (error) {
+      throw TfliteModelLoadException(error.message);
+    } on ArgumentError catch (error) {
+      throw TfliteModelLoadException(
+          error.message?.toString() ?? 'Invalid model.');
+    } on StateError catch (error) {
+      throw TfliteModelLoadException(error.message);
+    } on Exception catch (error) {
+      throw TfliteModelLoadException('Could not load model: $error');
+    }
+
+    if (_disposed) {
+      interpreter.close();
+      throw const TfliteModelLoadException('Backend has been disposed.');
+    }
+    try {
+      _validateTensorContract(interpreter);
+    } on TfliteModelLoadException {
+      interpreter.close();
+      rethrow;
+    } on ArgumentError catch (error) {
+      interpreter.close();
+      throw TfliteModelLoadException(
+        'Could not inspect model tensors: ${error.message}',
+      );
+    } on StateError catch (error) {
+      interpreter.close();
+      throw TfliteModelLoadException(
+        'Could not inspect model tensors: ${error.message}',
+      );
+    }
+    _interpreter = interpreter;
+    return interpreter;
+  }
+
+  void _validateTensorContract(Interpreter interpreter) {
+    if (interpreter.getInputTensors().length != 1 ||
+        interpreter.getOutputTensors().length != 1) {
+      throw const TfliteModelLoadException(
+        'Expected one input tensor and one output tensor.',
+      );
+    }
+    final input = interpreter.getInputTensor(0);
+    final output = interpreter.getOutputTensor(0);
+    if (!_sameShape(input.shape, inputShape) ||
+        input.type != TensorType.float32) {
+      throw const TfliteModelLoadException(
+        'Plant model input must be float32 [1,224,224,3].',
+      );
+    }
+    if (!_sameShape(output.shape, outputShape) ||
+        output.type != TensorType.float32) {
+      throw const TfliteModelLoadException(
+        'Plant model output must be float32 [1,2].',
+      );
+    }
+  }
+
+  bool _sameShape(List<int> actual, List<int> expected) {
+    if (actual.length != expected.length) return false;
+    for (var index = 0; index < actual.length; index++) {
+      if (actual[index] != expected[index]) return false;
+    }
+    return true;
+  }
+
+  @override
+  Future<PlantValidationResult> classify(Uint8List imageBytes) async {
+    final interpreter = await _getInterpreter();
+    try {
+      final input = await _preprocessor.preprocess(imageBytes);
+      final inputBytes = input.buffer.asUint8List(
+        input.offsetInBytes,
+        input.lengthInBytes,
+      );
+      interpreter.getInputTensor(0).data = inputBytes;
+      interpreter.invoke();
+
+      final outputBytes = interpreter.getOutputTensor(0).data;
+      final outputView = ByteData.sublistView(outputBytes);
+      final notPlantScore = outputView.getFloat32(0, Endian.little);
+      final plantScore = outputView.getFloat32(4, Endian.little);
+      if (!_isProbability(notPlantScore) || !_isProbability(plantScore)) {
+        throw const TfliteModelInferenceException(
+          'Plant model returned an invalid probability.',
+        );
+      }
+      if ((notPlantScore + plantScore - 1).abs() > 0.02) {
+        throw const TfliteModelInferenceException(
+          'Plant model outputs are not a normalized probability pair.',
+        );
+      }
+
+      if (notPlantScore >= nonPlantThreshold) {
+        return PlantValidationResult(
+          status: PlantValidationStatus.nonPlant,
+          confidence: notPlantScore,
+          modelVersion: modelVersion,
+        );
+      }
+      if (plantScore >= plantThreshold) {
+        return PlantValidationResult(
+          status: PlantValidationStatus.plant,
+          confidence: plantScore,
+          modelVersion: modelVersion,
+        );
+      }
+      return PlantValidationResult(
+        status: PlantValidationStatus.inconclusive,
+        confidence: plantScore,
+        modelVersion: modelVersion,
+        issue: PlantValidationIssue.lowConfidence,
+      );
+    } on TfliteModelInferenceException {
+      rethrow;
+    } on FormatException catch (error) {
+      throw TfliteModelInferenceException(error.message);
+    } on ArgumentError catch (error) {
+      throw TfliteModelInferenceException(
+        error.message?.toString() ?? 'Invalid model input.',
+      );
+    } on StateError catch (error) {
+      throw TfliteModelInferenceException(error.message);
+    } on Exception catch (error) {
+      throw TfliteModelInferenceException('Model inference failed: $error');
+    }
+  }
+
+  bool _isProbability(double value) =>
+      value.isFinite && value >= 0 && value <= 1;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _interpreter?.close();
+    _interpreter = null;
+  }
+}

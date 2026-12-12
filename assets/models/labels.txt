@@ -14,3 +14,7 @@ maize_healthy
 maize_common_rust
 maize_gray_leaf_spot
 maize_northern_leaf_blight
+lemon_healthy
+lemon_canker
+lemon_greening
+lemon_black_spot

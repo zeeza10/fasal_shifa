@@ -4,6 +4,28 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseStoreFile = System.getenv("FASAL_SHIFA_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("FASAL_SHIFA_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("FASAL_SHIFA_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("FASAL_SHIFA_KEY_PASSWORD")
+val releaseSigningConfigured = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+val releaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("release", ignoreCase = true)
+}
+
+if (releaseTaskRequested && !releaseSigningConfigured) {
+    throw GradleException(
+        "Release signing is required. Set FASAL_SHIFA_KEYSTORE_PATH, " +
+            "FASAL_SHIFA_KEYSTORE_PASSWORD, FASAL_SHIFA_KEY_ALIAS, and " +
+            "FASAL_SHIFA_KEY_PASSWORD in the build environment."
+    )
+}
+
 android {
     namespace = "com.fasalshifa.fasal_shifa"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +51,22 @@ android {
         versionName = flutter.versionName
     }
 
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

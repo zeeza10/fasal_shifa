@@ -1,212 +1,428 @@
-import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import '../data/disease_knowledge_base.dart';
+import 'package:flutter/services.dart';
+
 import '../models/crop_models.dart';
+import 'plant_validation_service.dart';
 
-class DetectionOutput {
-  final ScanRecord record;
-  final int inferenceMs;
-  final String engineMode;
+enum DetectionStatus { rejected, inconclusive, diagnosed }
 
-  const DetectionOutput({
-    required this.record,
-    required this.inferenceMs,
-    required this.engineMode,
-  });
+enum DetectionReason {
+  noImage,
+  invalidImage,
+  insufficientResolution,
+  tooDark,
+  overexposed,
+  blurry,
+  plantClassifierUnavailable,
+  leafDetectorUnavailable,
+  cropIdentifierUnavailable,
+  diseaseClassifierUnavailable,
+  pipelineNotValidated,
+  nonPlantImage,
+  leafNotFound,
+  unsupportedCrop,
+  cropUncertain,
+  lowConfidence,
+  unknownDisease,
+  modelVersionMismatch,
 }
 
-/// On-device AI detection service.
+class ImageQualityMetrics {
+  final int width;
+  final int height;
+  final double? meanLuminance;
+  final double? laplacianVariance;
+  final double? noiseScore;
+  final bool resolutionSufficient;
+  final bool thresholdsValidated;
+  final bool fullAssessmentAvailable;
+
+  const ImageQualityMetrics({
+    required this.width,
+    required this.height,
+    required this.meanLuminance,
+    required this.laplacianVariance,
+    required this.noiseScore,
+    required this.resolutionSufficient,
+    required this.thresholdsValidated,
+    required this.fullAssessmentAvailable,
+  });
+
+  Map<String, Object?> toJson() => {
+        'width': width,
+        'height': height,
+        'mean_luminance': meanLuminance,
+        'laplacian_variance': laplacianVariance,
+        'noise_score': noiseScore,
+        'resolution_sufficient': resolutionSufficient,
+        'thresholds_validated': thresholdsValidated,
+        'full_assessment_available': fullAssessmentAvailable,
+      };
+}
+
+class DetectionResponse {
+  final DetectionStatus status;
+  final bool? isValidPlant;
+  final ImageQualityMetrics? imageQuality;
+  final double? plantDetectionConfidence;
+  final String? cropName;
+  final double? cropConfidence;
+  final String? diseaseId;
+  final String? diseaseName;
+  final double? diseaseConfidence;
+  final List<PredictionCandidate> topPredictions;
+  final DetectionReason? rejectionReason;
+  final bool requiresRecapture;
+  final String? modelVersion;
+  final int inferenceTimeMs;
+  final ScanRecord? record;
+
+  DetectionResponse({
+    required this.status,
+    required this.isValidPlant,
+    required this.imageQuality,
+    required this.plantDetectionConfidence,
+    required this.cropName,
+    required this.cropConfidence,
+    required this.diseaseId,
+    required this.diseaseName,
+    required this.diseaseConfidence,
+    required List<PredictionCandidate> topPredictions,
+    required this.rejectionReason,
+    required this.requiresRecapture,
+    required this.modelVersion,
+    required this.inferenceTimeMs,
+    required this.record,
+  }) : topPredictions = List.unmodifiable(topPredictions);
+
+  bool get hasConfirmedDiagnosis =>
+      status == DetectionStatus.diagnosed &&
+      isValidPlant == true &&
+      _isProbability(plantDetectionConfidence) &&
+      cropName != null &&
+      _isProbability(cropConfidence) &&
+      diseaseId != null &&
+      diseaseName != null &&
+      _isProbability(diseaseConfidence) &&
+      modelVersion?.trim().isNotEmpty == true &&
+      record?.hasValidModelProvenance == true &&
+      record?.modelVersion == modelVersion &&
+      record?.diseaseId == diseaseId &&
+      record?.crop?.name == cropName &&
+      record?.confidence == diseaseConfidence;
+
+  bool _isProbability(double? value) =>
+      value != null && value.isFinite && value >= 0 && value <= 1;
+
+  Map<String, Object?> toJson() => {
+        'status': status.name,
+        'is_valid_plant': isValidPlant,
+        'image_quality': imageQuality?.toJson(),
+        'plant_detection_confidence': plantDetectionConfidence,
+        'crop_name': cropName,
+        'crop_confidence': cropConfidence,
+        'disease_id': diseaseId,
+        'disease_name': diseaseName,
+        'disease_confidence': diseaseConfidence,
+        'top_predictions': topPredictions
+            .map((candidate) => {
+                  'disease_id': candidate.diseaseId,
+                  'confidence': candidate.confidence,
+                })
+            .toList(),
+        'rejection_reason': rejectionReason?.name,
+        'requires_recapture': requiresRecapture,
+        'model_version': modelVersion,
+        'inference_time_ms': inferenceTimeMs,
+      };
+}
+
+class _ImageInspection {
+  final ImageQualityMetrics? quality;
+  final DetectionReason? reason;
+
+  const _ImageInspection({this.quality, this.reason});
+}
+
+/// Validates technical image properties and gates inference on required models.
 ///
-/// Structured around MobileNetV2 / MobileNetV3 (224x224 RGB) TensorFlow Lite
-/// inference. Includes a real pixel-color analyzer fallback so the app works
-/// end-to-end offline on any device even before the trained `.tflite` binary
-/// is bundled into `assets/models/`.
+/// The current app has no plant, leaf-localization, crop-identification, or
+/// disease model assets. Therefore this service cannot produce a diagnosis.
 class DiseaseDetectorService {
-  static const String modelName = 'MobileNetV2-CropLeaf-v1';
-  static const String modelAssetPath = 'assets/models/crop_disease_model.tflite';
-  static const int inputSize = 224;
+  static const int minimumSourceDimension = 224;
+  static const int sampleSize = 64;
 
-  /// Runs offline diagnosis for the chosen [crop].
-  ///
-  /// - If [demoDiseaseId] is given, returns a realistic simulation for demos/tests.
-  /// - If [imageBytes] is provided, inspects image color distribution (green chlorophyll
-  ///   vs yellow chlorosis vs orange rust vs dark red/brown lesions) and maps to
-  ///   the selected crop's classes. Replace `_runPixelHeuristic` with
-  ///   `tflite_flutter` `Interpreter.run(...)` once the `.tflite` model is trained.
-  Future<DetectionOutput> detect({
-    required CropType crop,
-    Uint8List? imageBytes,
-    String? imagePath,
-    String? demoDiseaseId,
-    String sourceLabel = 'Camera',
-  }) async {
-    final sw = Stopwatch()..start();
+  static const String plantClassifierAsset =
+      'assets/models/plant_nonplant_classifier.tflite';
+  static const String leafDetectorAsset =
+      'assets/models/plant_leaf_detector.tflite';
+  static const String cropIdentifierAsset =
+      'assets/models/crop_identifier.tflite';
+  static const String diseaseClassifierAsset =
+      'assets/models/crop_disease_model.tflite';
 
-    final cropDiseases = DiseaseKnowledgeBase.byCrop(crop);
-    late List<PredictionCandidate> ranked;
-    late String engineMode;
+  static const double _minimumMeanLuminance = 18;
+  static const double _maximumMeanLuminance = 242;
+  static const double _minimumSharpnessVariance = 3;
 
-    if (demoDiseaseId != null) {
-      await Future<void>.delayed(const Duration(milliseconds: 550));
-      ranked = _buildCandidatesForTarget(
-        cropDiseases: cropDiseases,
-        primaryId: demoDiseaseId,
-        primaryConfidence: 0.94,
+  DiseaseDetectorService({PlantValidationService? plantValidationService})
+      : _plantValidationService =
+            plantValidationService ?? PlantValidationService();
+
+  final PlantValidationService _plantValidationService;
+
+  void dispose() => _plantValidationService.dispose();
+
+  Future<DetectionResponse> detect({Uint8List? imageBytes}) async {
+    final stopwatch = Stopwatch()..start();
+    if (imageBytes == null || imageBytes.isEmpty) {
+      return _response(
+        status: DetectionStatus.rejected,
+        reason: DetectionReason.noImage,
+        requiresRecapture: true,
+        stopwatch: stopwatch,
       );
-      engineMode = 'Offline Demo Preset (TFLite Schema)';
-    } else if (imageBytes != null && imageBytes.isNotEmpty) {
-      ranked = await _analyzeLeafPixels(
-        imageBytes: imageBytes,
-        crop: crop,
-        cropDiseases: cropDiseases,
-      );
-      engineMode = 'On-Device Offline Analyzer (TFLite-Ready)';
-    } else {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      ranked = _buildCandidatesForTarget(
-        cropDiseases: cropDiseases,
-        primaryId: cropDiseases.first.id,
-        primaryConfidence: 0.91,
-      );
-      engineMode = 'On-Device Offline Fallback';
     }
 
-    sw.stop();
+    final inspection = await _inspectImage(imageBytes);
+    if (inspection.reason != null) {
+      return _response(
+        status: DetectionStatus.rejected,
+        reason: inspection.reason!,
+        imageQuality: inspection.quality,
+        requiresRecapture: true,
+        stopwatch: stopwatch,
+      );
+    }
 
-    final top = ranked.first;
-    final record = ScanRecord(
-      id: 'scan_${DateTime.now().microsecondsSinceEpoch}',
-      crop: crop,
-      diseaseId: top.diseaseId,
-      confidence: top.confidence,
-      topCandidates: ranked.take(3).toList(),
-      timestamp: DateTime.now(),
-      imagePath: imagePath,
-      sourceLabel: sourceLabel,
-      synced: false,
-    );
+    final plantResult = await _plantValidationService.validate(imageBytes);
+    if (plantResult.status == PlantValidationStatus.nonPlant) {
+      return _response(
+        status: DetectionStatus.rejected,
+        reason: DetectionReason.nonPlantImage,
+        requiresRecapture: true,
+        stopwatch: stopwatch,
+        imageQuality: inspection.quality,
+        isValidPlant: false,
+        plantDetectionConfidence: plantResult.confidence,
+      );
+    }
+    if (plantResult.status != PlantValidationStatus.plant) {
+      return _response(
+        status: DetectionStatus.inconclusive,
+        reason: _plantValidationReason(plantResult),
+        requiresRecapture: false,
+        stopwatch: stopwatch,
+        imageQuality: inspection.quality,
+      );
+    }
 
-    return DetectionOutput(
-      record: record,
-      inferenceMs: sw.elapsedMilliseconds,
-      engineMode: engineMode,
+    final Set<String> assets;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      assets = manifest.listAssets().toSet();
+    } on Exception {
+      return _response(
+        status: DetectionStatus.inconclusive,
+        reason: DetectionReason.pipelineNotValidated,
+        imageQuality: inspection.quality,
+        requiresRecapture: false,
+        stopwatch: stopwatch,
+        isValidPlant: true,
+        plantDetectionConfidence: plantResult.confidence,
+      );
+    }
+
+    final missingModelReason = _firstMissingModelReason(assets);
+    return _response(
+      status: DetectionStatus.inconclusive,
+      reason: missingModelReason ?? DetectionReason.pipelineNotValidated,
+      imageQuality: inspection.quality,
+      requiresRecapture: false,
+      stopwatch: stopwatch,
+      isValidPlant: true,
+      plantDetectionConfidence: plantResult.confidence,
     );
   }
 
-  Future<List<PredictionCandidate>> _analyzeLeafPixels({
-    required Uint8List imageBytes,
-    required CropType crop,
-    required List<DiseaseAdvisory> cropDiseases,
-  }) async {
-    try {
-      final codec = await ui.instantiateImageCodec(
-        imageBytes,
-        targetWidth: 64,
-        targetHeight: 64,
-      );
-      final frame = await codec.getNextFrame();
-      final byteData =
-          await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      frame.image.dispose();
-      codec.dispose();
+  DetectionReason _plantValidationReason(PlantValidationResult result) {
+    switch (result.issue) {
+      case PlantValidationIssue.modelMissing:
+      case PlantValidationIssue.modelLoadFailed:
+        return DetectionReason.plantClassifierUnavailable;
+      case PlantValidationIssue.modelVersionMismatch:
+        return DetectionReason.modelVersionMismatch;
+      case PlantValidationIssue.lowConfidence:
+        return DetectionReason.lowConfidence;
+      case PlantValidationIssue.modelInferenceFailed:
+      case PlantValidationIssue.invalidModelOutput:
+      case null:
+        return DetectionReason.pipelineNotValidated;
+    }
+  }
 
-      if (byteData == null) {
-        return _buildCandidatesForTarget(
-          cropDiseases: cropDiseases,
-          primaryId: cropDiseases.first.id,
-          primaryConfidence: 0.86,
+  Future<_ImageInspection> _inspectImage(Uint8List bytes) async {
+    ui.Codec? codec;
+    ui.Image? image;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      image = frame.image;
+      final width = image.width;
+      final height = image.height;
+
+      if (width < minimumSourceDimension || height < minimumSourceDimension) {
+        return _ImageInspection(
+          quality: ImageQualityMetrics(
+            width: width,
+            height: height,
+            meanLuminance: null,
+            laplacianVariance: null,
+            noiseScore: null,
+            resolutionSufficient: false,
+            thresholdsValidated: false,
+            fullAssessmentAvailable: false,
+          ),
+          reason: DetectionReason.insufficientResolution,
         );
       }
 
-      final bytes = byteData.buffer.asUint8List();
-      int greenPx = 0;
-      int yellowPx = 0;
-      int orangeRustPx = 0;
-      int darkSpotPx = 0;
-      final totalPx = bytes.length ~/ 4;
-
-      for (int i = 0; i + 3 < bytes.length; i += 4) {
-        final r = bytes[i];
-        final g = bytes[i + 1];
-        final b = bytes[i + 2];
-
-        if (g > r + 15 && g > b + 15 && g > 70) {
-          greenPx++;
-        } else if (r > 150 && g > 130 && b < 110) {
-          yellowPx++;
-        } else if (r > 135 && g > 55 && g <= 130 && b < 85) {
-          orangeRustPx++;
-        } else if (r < 95 && g < 85 && b < 85) {
-          darkSpotPx++;
-        }
+      final imageData = await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (imageData == null) {
+        return const _ImageInspection(reason: DetectionReason.invalidImage);
       }
 
-      final safeTotal = totalPx == 0 ? 1 : totalPx;
-      final greenRatio = greenPx / safeTotal;
-      final yellowRatio = yellowPx / safeTotal;
-      final orangeRatio = orangeRustPx / safeTotal;
-      final darkRatio = darkSpotPx / safeTotal;
+      final rgba = imageData.buffer.asUint8List(
+        imageData.offsetInBytes,
+        imageData.lengthInBytes,
+      );
+      final luminance = _sampleLuminance(rgba, width, height);
+      final meanLuminance =
+          luminance.reduce((sum, value) => sum + value) / luminance.length;
+      final sharpnessVariance = _laplacianVariance(luminance);
+      final quality = ImageQualityMetrics(
+        width: width,
+        height: height,
+        meanLuminance: meanLuminance,
+        laplacianVariance: sharpnessVariance,
+        noiseScore: null,
+        resolutionSufficient: true,
+        thresholdsValidated: false,
+        fullAssessmentAvailable: false,
+      );
 
-      // Map dominant symptomatic color ratios to crop-specific classes
-      String chosenId = cropDiseases.first.id;
-      double conf = 0.89;
-
-      if (greenRatio > 0.48 && orangeRatio < 0.08 && yellowRatio < 0.14) {
-        chosenId = cropDiseases.first.id; // healthy
-        conf = (0.85 + (greenRatio * 0.12)).clamp(0.84, 0.97);
-      } else if (orangeRatio >= yellowRatio && orangeRatio >= darkRatio) {
-        chosenId = cropDiseases.length > 1 ? cropDiseases[1].id : chosenId;
-        conf = (0.82 + orangeRatio * 0.35).clamp(0.80, 0.95);
-      } else if (darkRatio > yellowRatio) {
-        chosenId = cropDiseases.length > 2 ? cropDiseases[2].id : chosenId;
-        conf = (0.80 + darkRatio * 0.32).clamp(0.78, 0.94);
-      } else {
-        chosenId = cropDiseases.length > 3
-            ? cropDiseases[3].id
-            : (cropDiseases.length > 1 ? cropDiseases[1].id : chosenId);
-        conf = (0.81 + yellowRatio * 0.30).clamp(0.79, 0.93);
+      if (meanLuminance < _minimumMeanLuminance) {
+        return _ImageInspection(
+          quality: quality,
+          reason: DetectionReason.tooDark,
+        );
       }
-
-      return _buildCandidatesForTarget(
-        cropDiseases: cropDiseases,
-        primaryId: chosenId,
-        primaryConfidence: conf,
-      );
-    } catch (_) {
-      return _buildCandidatesForTarget(
-        cropDiseases: cropDiseases,
-        primaryId: cropDiseases.first.id,
-        primaryConfidence: 0.84,
-      );
+      if (meanLuminance > _maximumMeanLuminance) {
+        return _ImageInspection(
+          quality: quality,
+          reason: DetectionReason.overexposed,
+        );
+      }
+      if (sharpnessVariance < _minimumSharpnessVariance) {
+        return _ImageInspection(
+          quality: quality,
+          reason: DetectionReason.blurry,
+        );
+      }
+      return _ImageInspection(quality: quality);
+    } on Exception {
+      return const _ImageInspection(reason: DetectionReason.invalidImage);
+    } finally {
+      image?.dispose();
+      codec?.dispose();
     }
   }
 
-  List<PredictionCandidate> _buildCandidatesForTarget({
-    required List<DiseaseAdvisory> cropDiseases,
-    required String primaryId,
-    required double primaryConfidence,
-  }) {
-    final others =
-        cropDiseases.where((d) => d.id != primaryId).toList(growable: false);
-    final remainder = (1.0 - primaryConfidence).clamp(0.02, 0.30);
-    final secondConf = remainder * 0.68;
-    final thirdConf = remainder * 0.32;
+  List<double> _sampleLuminance(Uint8List rgba, int width, int height) {
+    final samples = List<double>.filled(sampleSize * sampleSize, 0);
+    for (var y = 0; y < sampleSize; y++) {
+      final sourceY =
+          (y * height / sampleSize).floor().clamp(0, height - 1).toInt();
+      for (var x = 0; x < sampleSize; x++) {
+        final sourceX =
+            (x * width / sampleSize).floor().clamp(0, width - 1).toInt();
+        final offset = (sourceY * width + sourceX) * 4;
+        samples[y * sampleSize + x] = 0.2126 * rgba[offset] +
+            0.7152 * rgba[offset + 1] +
+            0.0722 * rgba[offset + 2];
+      }
+    }
+    return samples;
+  }
 
-    final candidates = <PredictionCandidate>[
-      PredictionCandidate(diseaseId: primaryId, confidence: primaryConfidence),
-    ];
-    if (others.isNotEmpty) {
-      candidates.add(
-        PredictionCandidate(diseaseId: others[0].id, confidence: secondConf),
-      );
+  double _laplacianVariance(List<double> luminance) {
+    var sum = 0.0;
+    var sumOfSquares = 0.0;
+    var count = 0;
+    for (var y = 1; y < sampleSize - 1; y++) {
+      for (var x = 1; x < sampleSize - 1; x++) {
+        final index = y * sampleSize + x;
+        final laplacian = 4 * luminance[index] -
+            luminance[index - 1] -
+            luminance[index + 1] -
+            luminance[index - sampleSize] -
+            luminance[index + sampleSize];
+        sum += laplacian;
+        sumOfSquares += laplacian * laplacian;
+        count++;
+      }
     }
-    if (others.length > 1) {
-      candidates.add(
-        PredictionCandidate(diseaseId: others[1].id, confidence: thirdConf),
-      );
+    final mean = sum / count;
+    return (sumOfSquares / count - mean * mean)
+        .clamp(0, double.infinity)
+        .toDouble();
+  }
+
+  DetectionReason? _firstMissingModelReason(Set<String> assets) {
+    if (!assets.contains(plantClassifierAsset)) {
+      return DetectionReason.plantClassifierUnavailable;
     }
-    return candidates;
+    if (!assets.contains(leafDetectorAsset)) {
+      return DetectionReason.leafDetectorUnavailable;
+    }
+    if (!assets.contains(cropIdentifierAsset)) {
+      return DetectionReason.cropIdentifierUnavailable;
+    }
+    if (!assets.contains(diseaseClassifierAsset)) {
+      return DetectionReason.diseaseClassifierUnavailable;
+    }
+    return null;
+  }
+
+  DetectionResponse _response({
+    required DetectionStatus status,
+    required DetectionReason reason,
+    required bool requiresRecapture,
+    required Stopwatch stopwatch,
+    ImageQualityMetrics? imageQuality,
+    bool? isValidPlant,
+    double? plantDetectionConfidence,
+  }) {
+    stopwatch.stop();
+    return DetectionResponse(
+      status: status,
+      isValidPlant: isValidPlant,
+      imageQuality: imageQuality,
+      plantDetectionConfidence: plantDetectionConfidence,
+      cropName: null,
+      cropConfidence: null,
+      diseaseId: null,
+      diseaseName: null,
+      diseaseConfidence: null,
+      topPredictions: const [],
+      rejectionReason: reason,
+      requiresRecapture: requiresRecapture,
+      modelVersion: null,
+      inferenceTimeMs: stopwatch.elapsedMilliseconds,
+      record: null,
+    );
   }
 }

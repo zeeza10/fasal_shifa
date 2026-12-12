@@ -1,19 +1,18 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/l10n/urdu_fallback_localizations.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
+import 'screens/splash_screen.dart';
 import 'services/app_state.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final appState = AppState();
-  await appState.init();
   runApp(FasalShifaApp(appState: appState));
+  await appState.init();
 }
 
 class FasalShifaApp extends StatelessWidget {
@@ -37,9 +36,14 @@ class FasalShifaApp extends StatelessWidget {
             Locale('en', 'US'),
           ],
           localizationsDelegates: const [
+            // Flutter's delegates are required here despite SDK deprecations.
+            // ignore: deprecated_member_use
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
+            // ignore: deprecated_member_use
             GlobalCupertinoLocalizations.delegate,
+            UrduMaterialLocalizationsDelegate(),
+            UrduCupertinoLocalizationsDelegate(),
           ],
           builder: (context, child) {
             return Directionality(
@@ -48,13 +52,7 @@ class FasalShifaApp extends StatelessWidget {
             );
           },
           home: !appState.initialized
-              ? const Scaffold(
-                  body: Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primaryGreen,
-                    ),
-                  ),
-                )
+              ? SplashScreen(isUrdu: isUrdu)
               : (appState.farmer == null
                   ? AuthScreen(appState: appState)
                   : MainShell(appState: appState)),

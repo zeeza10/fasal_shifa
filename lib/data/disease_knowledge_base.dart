@@ -1,7 +1,7 @@
 import '../models/crop_models.dart';
 
 /// Offline, expert-verified bilingual (Urdu & English) knowledge base
-/// covering all 4 target Pakistani crops and their proposed disease classes.
+/// covering five target crops and their proposed disease classes.
 class DiseaseKnowledgeBase {
   DiseaseKnowledgeBase._();
 
@@ -675,10 +675,8 @@ class DiseaseKnowledgeBase {
       preventionUr: [
         'آبپاشی وقت پر کریں اور کھاد کی کمی نہ آنے دیں۔',
       ],
-      pesticideGuidanceEn:
-          'No pesticide or fungicide spray is required.',
-      pesticideGuidanceUr:
-          'کسی قسم کے کیمیائی اسپرے کی ضرورت نہیں ہے۔',
+      pesticideGuidanceEn: 'No pesticide or fungicide spray is required.',
+      pesticideGuidanceUr: 'کسی قسم کے کیمیائی اسپرے کی ضرورت نہیں ہے۔',
       safetyPrecautionsEn:
           'Regular scouting prevents unnecessary chemical expense.',
       safetyPrecautionsUr:
@@ -841,13 +839,233 @@ class DiseaseKnowledgeBase {
       safetyPrecautionsUr:
           'ایک موسم میں مقررہ تعداد سے زیادہ اسپرے نہ کریں اور مویشیوں کے چارے کے لیے حفاظتی وقفہ ضرور پورا کریں۔',
     ),
+
+    // ==================== 5. LEMON / CITRUS (لیموں) ====================
+    DiseaseAdvisory(
+      id: 'lemon_healthy',
+      crop: CropType.lemon,
+      severity: DiseaseSeverity.healthy,
+      nameEn: 'Healthy Citrus Leaf',
+      nameUr: 'صحت مند لیموں کا پتہ',
+      descriptionEn:
+          'No obvious citrus canker lesions, greening-related blotchy mottling, or dark leaf spots are visible. A leaf photo alone cannot rule out root, fruit, or whole-tree problems.',
+      descriptionUr:
+          'پتے پر سٹرس کینکر کے واضح زخم، گریننگ جیسی بے قاعدہ زردی یا گہرے دھبے نظر نہیں آتے۔ صرف پتے کی تصویر سے جڑ، پھل یا پورے درخت کی بیماری خارج نہیں کی جا سکتی۔',
+      symptomsEn: [
+        'Even green color with no raised corky lesions',
+        'No asymmetric blotchy yellowing along the veins',
+        'No spreading dark lesions or premature leaf drop',
+      ],
+      symptomsUr: [
+        'پتے کا رنگ یکساں سبز اور ابھرے ہوئے کھردرے زخم موجود نہیں',
+        'رگوں کے ساتھ بے قاعدہ زردی دکھائی نہیں دیتی',
+        'پھیلتے ہوئے سیاہ دھبے یا قبل از وقت پت جھڑ نہیں',
+      ],
+      causesEn: [
+        'Balanced irrigation, nutrition and routine orchard monitoring',
+      ],
+      causesUr: [
+        'متوازن آبپاشی، غذائیت اور باغ کی باقاعدہ نگرانی',
+      ],
+      managementEn: [
+        'Continue monitoring new flush, fruit and neighboring trees.',
+        'Keep irrigation and nutrition suited to local soil and season.',
+      ],
+      managementUr: [
+        'نئی کونپلوں، پھل اور قریبی درختوں کا معائنہ جاری رکھیں۔',
+        'مقامی مٹی اور موسم کے مطابق آبپاشی اور غذائیت برقرار رکھیں۔',
+      ],
+      preventionEn: [
+        'Use clean planting material and maintain orchard hygiene.',
+        'Avoid moving potentially infected citrus plants between orchards.',
+      ],
+      preventionUr: [
+        'صحت مند پودے لگائیں اور باغ کی صفائی کا خیال رکھیں۔',
+        'مشتبہ ترشاوہ پودے ایک باغ سے دوسرے باغ منتقل نہ کریں۔',
+      ],
+      pesticideGuidanceEn:
+          'No pesticide is indicated by this screening result. Do not spray preventively without a confirmed diagnosis.',
+      pesticideGuidanceUr:
+          'اس ابتدائی جانچ کی بنیاد پر کسی دوا کی سفارش نہیں۔ تصدیق کے بغیر احتیاطی اسپرے نہ کریں۔',
+      safetyPrecautionsEn:
+          'If symptoms or fruit drop continue, ask a local citrus extension specialist to inspect the whole tree.',
+      safetyPrecautionsUr:
+          'اگر علامات یا پھل گرنا جاری رہے تو مقامی ترشاوہ فصل کے ماہر سے پورے درخت کا معائنہ کرائیں۔',
+      verifiedBy: 'General citrus guidance; local expert confirmation required',
+    ),
+    DiseaseAdvisory(
+      id: 'lemon_canker',
+      crop: CropType.lemon,
+      severity: DiseaseSeverity.moderate,
+      nameEn: 'Citrus Canker',
+      nameUr: 'ترشاوہ کینکر',
+      descriptionEn:
+          'A bacterial disease that may cause raised, corky lesions with yellow halos on leaves, twigs and fruit. Similar marks can have other causes; confirm with an agricultural specialist.',
+      descriptionUr:
+          'یہ بیکٹیریائی بیماری پتوں، ٹہنیوں اور پھل پر زرد ہالے کے ساتھ کھردرے ابھرے ہوئے دھبے بنا سکتی ہے۔ ایسی علامات کی دوسری وجوہات بھی ہو سکتی ہیں؛ زرعی ماہر سے تصدیق کریں۔',
+      symptomsEn: [
+        'Raised tan or brown corky lesions, often on both leaf surfaces',
+        'Yellow halos around young lesions',
+        'Premature leaf or fruit drop in severe cases',
+      ],
+      symptomsUr: [
+        'پتے کی دونوں سطحوں پر بھورے کھردرے ابھرے ہوئے دھبے',
+        'نئے دھبوں کے گرد زرد حلقہ',
+        'شدید حالت میں پتے یا پھل کا قبل از وقت گرنا',
+      ],
+      causesEn: [
+        'Xanthomonas bacteria entering through wounds or natural openings',
+        'Wind-driven rain and handling of wet, infected plants',
+      ],
+      causesUr: [
+        'زخموں یا قدرتی سوراخوں سے داخل ہونے والے زینتھوموناس بیکٹیریا',
+        'ہوا کے ساتھ بارش اور گیلی متاثرہ شاخوں کو چھونا',
+      ],
+      managementEn: [
+        'Avoid pruning or handling trees while foliage is wet.',
+        'Ask local extension staff to confirm suspected cases and advise on removal of infected material.',
+      ],
+      managementUr: [
+        'گیلے پتوں کے دوران کٹائی یا متاثرہ درختوں کو چھونے سے گریز کریں۔',
+        'مشتبہ بیماری کی تصدیق اور متاثرہ حصوں کے محفوظ انتظام کے لیے محکمہ زراعت سے رابطہ کریں۔',
+      ],
+      preventionEn: [
+        'Use disease-free nursery stock and disinfect pruning tools between trees.',
+        'Reduce unnecessary movement of people and equipment through wet orchards.',
+      ],
+      preventionUr: [
+        'بیماری سے پاک نرسری پودے لیں اور درختوں کے درمیان کٹائی کے اوزار صاف کریں۔',
+        'گیلے باغ میں غیر ضروری آمدورفت اور آلات کی منتقلی کم کریں۔',
+      ],
+      pesticideGuidanceEn:
+          'Do not self-prescribe antibiotics or copper products. Any registered treatment must be selected by local citrus extension and used strictly per label.',
+      pesticideGuidanceUr:
+          'اینٹی بایوٹک یا تانبے والی دوا خود سے استعمال نہ کریں۔ کوئی بھی رجسٹرڈ علاج مقامی زرعی ماہر کے مشورے اور لیبل کے مطابق ہو۔',
+      safetyPrecautionsEn:
+          'Wear gloves when removing plant material and follow local rules for disposal; do not transport suspect leaves to other orchards.',
+      safetyPrecautionsUr:
+          'متاثرہ مواد ہٹاتے وقت دستانے پہنیں اور تلف کرنے کے مقامی اصول اپنائیں؛ مشتبہ پتے دوسرے باغ میں نہ لے جائیں۔',
+      verifiedBy: 'General citrus guidance; local expert confirmation required',
+    ),
+    DiseaseAdvisory(
+      id: 'lemon_greening',
+      crop: CropType.lemon,
+      severity: DiseaseSeverity.severe,
+      nameEn: 'Citrus Greening (HLB) — Screening Alert',
+      nameUr: 'سٹرس گریننگ (HLB) — ابتدائی انتباہ',
+      descriptionEn:
+          'Huanglongbing can cause asymmetric blotchy yellowing, sparse canopy and small, misshapen fruit. A leaf-only image cannot confirm HLB; laboratory or extension diagnosis is needed.',
+      descriptionUr:
+          'ہوانگ لونگ بنگ میں پتے پر بے قاعدہ زرد دھبے، پتوں کی کمی اور چھوٹے بگڑے ہوئے پھل ہو سکتے ہیں۔ صرف پتے کی تصویر سے HLB کی تصدیق نہیں ہوتی؛ لیبارٹری یا محکمہ زراعت سے جانچ ضروری ہے۔',
+      symptomsEn: [
+        'Asymmetric yellow mottling that does not mirror across the midrib',
+        'Yellow shoots and sparse foliage on affected branches',
+        'Small, unevenly colored or misshapen fruit',
+      ],
+      symptomsUr: [
+        'درمیانی رگ کے دونوں طرف مختلف بے قاعدہ زرد دھبے',
+        'متاثرہ شاخ پر زرد کونپلیں اور پتوں کی کمی',
+        'چھوٹے، ناہموار رنگ یا بگڑی شکل کے پھل',
+      ],
+      causesEn: [
+        'Candidatus Liberibacter bacteria spread by psyllid vectors and infected planting material',
+      ],
+      causesUr: [
+        'سائیلڈ کیڑوں اور متاثرہ پودوں سے پھیلنے والے کینڈیڈیٹس لائبیری بیکٹر بیکٹیریا',
+      ],
+      managementEn: [
+        'Arrange prompt inspection by a citrus specialist; report suspected cases to local plant-health authorities.',
+        'Do not move seedlings, budwood or tools from a suspect block.',
+      ],
+      managementUr: [
+        'فوری طور پر ترشاوہ فصل کے ماہر سے معائنہ کرائیں اور مشتبہ صورت میں مقامی محکمہ نباتات کو اطلاع دیں۔',
+        'مشتبہ باغ سے پنیری، قلم یا آلودہ اوزار باہر منتقل نہ کریں۔',
+      ],
+      preventionEn: [
+        'Plant certified healthy nursery stock and monitor for psyllids.',
+        'Follow official quarantine and plant movement guidance.',
+      ],
+      preventionUr: [
+        'تصدیق شدہ صحت مند پودے لگائیں اور سائیلڈ کیڑوں کی نگرانی کریں۔',
+        'سرکاری قرنطینہ اور پودوں کی منتقلی سے متعلق ہدایات اپنائیں۔',
+      ],
+      pesticideGuidanceEn:
+          'There is no curative spray for HLB. Do not apply pesticides based only on this AI screening; vector management must follow local extension guidance.',
+      pesticideGuidanceUr:
+          'HLB کا کوئی شفائی اسپرے نہیں۔ صرف اس AI جانچ کی بنیاد پر دوا نہ ڈالیں؛ کیڑوں کا تدارک محکمہ زراعت کے مشورے سے کریں۔',
+      safetyPrecautionsEn:
+          'This is a screening alert, not a confirmed diagnosis. Keep suspected plant material contained and seek official advice.',
+      safetyPrecautionsUr:
+          'یہ ابتدائی انتباہ ہے، حتمی تشخیص نہیں۔ مشتبہ پودے کا مواد محدود رکھیں اور سرکاری ماہر سے رابطہ کریں۔',
+      verifiedBy: 'General citrus guidance; local expert confirmation required',
+    ),
+    DiseaseAdvisory(
+      id: 'lemon_black_spot',
+      crop: CropType.lemon,
+      severity: DiseaseSeverity.early,
+      nameEn: 'Citrus Black Spot — Screening Alert',
+      nameUr: 'ترشاوہ بلیک اسپاٹ — ابتدائی انتباہ',
+      descriptionEn:
+          'Citrus black spot can produce dark, round lesions on leaves and fruit, but image appearance overlaps with other disorders. Confirm before considering treatment.',
+      descriptionUr:
+          'ترشاوہ بلیک اسپاٹ پتوں اور پھل پر گول گہرے دھبے بنا سکتا ہے، لیکن تصویر میں دوسری بیماریوں سے مشابہت ہو سکتی ہے۔ علاج سے پہلے ماہر سے تصدیق کریں۔',
+      symptomsEn: [
+        'Small dark spots that may have a lighter center or surrounding halo',
+        'Lesions on fruit rind and leaves, varying with disease stage',
+        'Premature fruit drop may occur in affected orchards',
+      ],
+      symptomsUr: [
+        'چھوٹے گہرے دھبے جن کا مرکز ہلکا یا کنارے پر ہالہ ہو سکتا ہے',
+        'بیماری کے مرحلے کے مطابق پھل کے چھلکے اور پتوں پر دھبے',
+        'متاثرہ باغ میں قبل از وقت پھل گر سکتا ہے',
+      ],
+      causesEn: [
+        'Phyllosticta citricarpa fungus associated with infected citrus debris and prolonged wetness',
+      ],
+      causesUr: [
+        'فائلو سٹکٹا سٹرسیکرپا پھپھوندی جو متاثرہ باقیات اور طویل نمی سے وابستہ ہے',
+      ],
+      managementEn: [
+        'Photograph affected leaves and fruit and request diagnosis from local citrus extension.',
+        'Remove fallen diseased fruit where practical and avoid moving it between orchards.',
+      ],
+      managementUr: [
+        'متاثرہ پتوں اور پھل کی تصاویر لے کر مقامی ترشاوہ ماہر سے تشخیص کرائیں۔',
+        'ممکن ہو تو گرا ہوا بیمار پھل ہٹا دیں اور دوسرے باغ میں منتقل نہ کریں۔',
+      ],
+      preventionEn: [
+        'Maintain orchard sanitation and avoid prolonged leaf wetness where possible.',
+        'Use clean nursery stock and follow local plant-health recommendations.',
+      ],
+      preventionUr: [
+        'باغ صاف رکھیں اور ممکن حد تک پتوں پر طویل نمی سے بچائیں۔',
+        'صاف نرسری پودے استعمال کریں اور مقامی زرعی ہدایات اپنائیں۔',
+      ],
+      pesticideGuidanceEn:
+          'Use a fungicide only after confirmation and local recommendation; follow the registered product label and pre-harvest interval.',
+      pesticideGuidanceUr:
+          'پھپھوندی کش دوا صرف تصدیق اور مقامی سفارش کے بعد لیبل اور برداشت سے پہلے وقفے کے مطابق استعمال کریں۔',
+      safetyPrecautionsEn:
+          'Wear label-required protective equipment and keep spray away from water, people and pollinators.',
+      safetyPrecautionsUr:
+          'لیبل کے مطابق حفاظتی لباس پہنیں اور اسپرے کو پانی، لوگوں اور زیرہ افشانی کرنے والے کیڑوں سے دور رکھیں۔',
+      verifiedBy: 'General citrus guidance; local expert confirmation required',
+    ),
   ];
 
   static DiseaseAdvisory getById(String id) {
-    return allDiseases.firstWhere(
-      (d) => d.id == id,
-      orElse: () => allDiseases.first,
-    );
+    final advisory = tryGetById(id);
+    if (advisory == null) {
+      throw ArgumentError.value(id, 'id', 'Unknown disease ID');
+    }
+    return advisory;
+  }
+
+  static DiseaseAdvisory? tryGetById(String id) {
+    for (final advisory in allDiseases) {
+      if (advisory.id == id) return advisory;
+    }
+    return null;
   }
 
   static List<DiseaseAdvisory> byCrop(CropType crop) {
@@ -890,6 +1108,15 @@ class DiseaseKnowledgeBase {
           'مکئی میں جڑی بوٹیوں کی تلفی اور پوٹاش کا استعمال پتوں کے جھلساؤ اور سرمئی دھبوں کے خطرے کو کم کرتا ہے۔',
       bodyEn:
           'Timely weed control and balanced potash reduce Northern Leaf Blight and Gray Leaf Spot pressure in maize.',
+    ),
+    DailyTip(
+      crop: CropType.lemon,
+      titleUr: 'لیموں کے پتوں اور پھل کا معائنہ',
+      titleEn: 'Inspect Citrus Leaves and Fruit',
+      bodyUr:
+          'کینکر جیسے کھردرے دھبے، رگوں کے ساتھ بے قاعدہ زردی، اور پھل پر نشان دیکھیں۔ مشتبہ علامات کی تصدیق مقامی ترشاوہ ماہر سے کروائیں۔',
+      bodyEn:
+          'Look for raised canker-like lesions, asymmetric yellow mottling and fruit marks. Ask a local citrus specialist to confirm suspicious symptoms.',
     ),
   ];
 }

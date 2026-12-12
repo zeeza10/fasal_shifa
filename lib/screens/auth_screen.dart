@@ -96,7 +96,6 @@ class _AuthScreenState extends State<AuthScreen> {
                     colors: [
                       AppColors.deepForest,
                       AppColors.primaryGreen,
-                      AppColors.harvestOrange,
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -104,9 +103,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primaryGreen.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
+                      color: AppColors.deepGreen.withValues(alpha: 0.14),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
@@ -118,12 +117,15 @@ class _AuthScreenState extends State<AuthScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.sunYellow,
+                            color: Colors.white.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
+                            ),
                           ),
                           child: const Icon(
                             Icons.spa_rounded,
-                            color: AppColors.deepForest,
+                            color: Colors.white,
                             size: 32,
                           ),
                         ),
@@ -136,8 +138,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                 s.appName,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
@@ -157,9 +159,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     Text(
                       s.welcomeTitle,
                       style: const TextStyle(
-                        color: AppColors.sunYellow,
+                        color: AppColors.goldenYellow,
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -176,12 +178,21 @@ class _AuthScreenState extends State<AuthScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _chip('100% Offline AI', AppColors.softMint,
-                            AppColors.deepForest),
-                        _chip('Urdu + English', AppColors.softYellow,
-                            AppColors.darkAmber),
-                        _chip('4 Major Crops', AppColors.softOrange,
-                            AppColors.deepOrange),
+                        _chip(
+                          'Offline Crop Library',
+                          Colors.white.withValues(alpha: 0.14),
+                          Colors.white,
+                        ),
+                        _chip(
+                          'Urdu + English',
+                          Colors.white.withValues(alpha: 0.14),
+                          Colors.white,
+                        ),
+                        _chip(
+                          '5 Crop Guides',
+                          Colors.white.withValues(alpha: 0.14),
+                          Colors.white,
+                        ),
                       ],
                     ),
                   ],
@@ -220,11 +231,12 @@ class _AuthScreenState extends State<AuthScreen> {
                               labelText: s.nameLabel,
                               prefixIcon: const Icon(Icons.person_outline),
                             ),
-                            validator: (val) => (val == null || val.trim().isEmpty)
-                                ? (isUrdu
-                                    ? 'براہ کرم نام درج کریں'
-                                    : 'Please enter your name')
-                                : null,
+                            validator: (val) =>
+                                (val == null || val.trim().isEmpty)
+                                    ? (isUrdu
+                                        ? 'براہ کرم نام درج کریں'
+                                        : 'Please enter your name')
+                                    : null,
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -236,11 +248,12 @@ class _AuthScreenState extends State<AuthScreen> {
                             hintText: '03XX-XXXXXXX',
                             prefixIcon: const Icon(Icons.phone_android_rounded),
                           ),
-                          validator: (val) => (val == null || val.trim().length < 7)
-                              ? (isUrdu
-                                  ? 'درست موبائل نمبر درج کریں'
-                                  : 'Enter a valid phone number')
-                              : null,
+                          validator: (val) =>
+                              (val == null || val.trim().length < 7)
+                                  ? (isUrdu
+                                      ? 'درست موبائل نمبر درج کریں'
+                                      : 'Enter a valid phone number')
+                                  : null,
                         ),
                         if (_isRegister) ...[
                           const SizedBox(height: 12),
@@ -272,7 +285,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: const BorderSide(color: AppColors.harvestOrange),
+                            side: const BorderSide(
+                                color: AppColors.harvestOrange),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -296,6 +310,7 @@ class _AuthScreenState extends State<AuthScreen> {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: Text(
         label,
