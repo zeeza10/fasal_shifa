@@ -2,6 +2,10 @@
 
 ## Status: BLOCKED — no trained model to evaluate
 
+The 2026-12-13 licensing gate found no dataset approved for training. No
+acquisition, training, or evaluation was started; see the
+[dataset training approval report](./DATASET_TRAINING_APPROVAL_REPORT.md).
+
 No model was trained, so accuracy, per-class precision/recall/F1, confusion,
 calibration, out-of-distribution performance, Android latency, and memory use
 are **N/A**, not zero. No classifier performance is claimed.

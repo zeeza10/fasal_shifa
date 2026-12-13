@@ -1,5 +1,11 @@
 # Dataset Provenance Register
 
+For the expanded archive and Hugging Face audit, license-source distinctions,
+and training-eligibility decisions, see
+[DATASET_CLEARANCE_REPORT.md](./DATASET_CLEARANCE_REPORT.md).
+The current crop-wide permission register is in
+[DATASET_LICENSING_AND_CLEARANCE_MASTER_REPORT.md](./DATASET_LICENSING_AND_CLEARANCE_MASTER_REPORT.md).
+
 All three user-provided ZIP archives remain unchanged in their original
 locations. Their ZIP indexes and contained documentation were inspected
 without extracting files. None of these archives has been used for model

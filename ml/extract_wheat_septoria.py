@@ -1,8 +1,17 @@
 import argparse
 import json
+import sys
 import time
-from io import BytesIO
 from pathlib import Path
+
+_REPOSITORY_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPOSITORY_ROOT not in sys.path:
+    sys.path.insert(0, _REPOSITORY_ROOT)
+
+import tools.hf_ipv4
+tools.hf_ipv4.install()
+
+from io import BytesIO
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen

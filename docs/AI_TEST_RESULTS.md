@@ -5,7 +5,7 @@
 | Check | Result |
 | --- | --- |
 | `flutter analyze` | Passed — no issues found |
-| `flutter test` | Passed — all 19 tests passed |
+| `flutter test` | Passed — all 34 tests passed |
 | Structured response fields and no-image handling | Passed |
 | Corrupt image and minimum-resolution rejection | Passed |
 | Dark, overexposed, and blurry image rejection | Passed |
@@ -28,7 +28,7 @@ out-of-distribution evaluation.
 
 | Check | Result |
 | --- | --- |
-| `python -m unittest ml.test_dataset_qc ml.test_group_split` | Passed — all 9 tests |
+| `python -m unittest discover -s ml -p 'test_*.py' -v` | Passed — all 15 tests |
 | ZIP traversal rejection and nested ZIP inventory | Passed |
 | Group split manifest source-leakage and exact-duplicate checks | Passed |
 | Training CLI help/import | Passed; no training was started |
@@ -41,8 +41,10 @@ out-of-distribution evaluation.
 - Crop classification: no model exists.
 - Disease accuracy, calibration, or class-specific thresholds: no trained
   disease model exists.
-- Rejection of human faces, animals, objects, soil/backgrounds, or unrelated
-  plant species: no detector and no licensed negative test corpus exist.
+- General plant/non-plant classification and rejection of animals, bodies
+  without detectable faces, vehicles, buildings, and unrelated objects: no
+  trained classifier or licensed negative test corpus exists. Android ML Kit
+  face detection is a limited safety check, not a plant classifier.
 - Pakistan field sensitivity, specificity, and false-positive rates: no
   independent field test set exists.
 
@@ -54,3 +56,21 @@ debug APK build passed and produced
 `build/app/outputs/flutter-apk/app-debug.apk` (approximately 211 MiB). Debug
 build success does not resolve missing models, data rights, field validation,
 or release-signing requirements.
+
+## Android emulator verification
+
+The Android debug app was installed and launched on `emulator-5554`. Selecting
+a real human-face photograph from the Android photo picker ran the app's
+gallery validation flow: ML Kit detected the face, the app displayed the
+human-face rejection message, cleared the preview, and kept AI diagnosis
+disabled. The captured app-state screenshot is
+[scan-face-actual-validation.png](../artifacts/scan-face-actual-validation.png).
+The no-image state with diagnosis unavailable is captured in
+[scan-no-image-model-unavailable.png](../artifacts/scan-no-image-model-unavailable.png).
+An Android integration test also exercised ML Kit against the real face
+photograph and passed.
+
+This verifies rejection of that face photograph only. No real leaf photograph
+was available to verify plant acceptance. No TFLite model is installed, and
+Android TFLite inference, general non-plant classification, and crop-disease
+diagnosis remain unavailable and unverified.

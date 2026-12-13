@@ -1,6 +1,13 @@
 import argparse
+import sys
 from pathlib import Path
 
+_REPOSITORY_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPOSITORY_ROOT not in sys.path:
+    sys.path.insert(0, _REPOSITORY_ROOT)
+
+import tools.hf_ipv4
+tools.hf_ipv4.install()
 from datasets import load_dataset
 
 

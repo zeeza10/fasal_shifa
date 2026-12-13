@@ -28,11 +28,15 @@ enum _ScanLeafState {
 class ScanScreen extends StatefulWidget {
   final AppState appState;
   final CropType? initialCrop;
+  final ImagePicker? imagePicker;
+  final DiseaseDetectorService? detector;
 
   const ScanScreen({
     super.key,
     required this.appState,
     this.initialCrop,
+    this.imagePicker,
+    this.detector,
   });
 
   @override
@@ -40,8 +44,9 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanScreenState extends State<ScanScreen> {
-  final ImagePicker _picker = ImagePicker();
-  final DiseaseDetectorService _detector = DiseaseDetectorService();
+  late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
+  late final DiseaseDetectorService _detector =
+      widget.detector ?? DiseaseDetectorService();
 
   late CropType _selectedCrop;
   Uint8List? _imageBytes;
@@ -127,7 +132,6 @@ class _ScanScreenState extends State<ScanScreen> {
         imageQuality: 90,
       );
       if (file == null) return;
-      final bytes = await file.readAsBytes();
       if (!mounted) return;
       setState(() {
         _busy = true;
@@ -136,6 +140,8 @@ class _ScanScreenState extends State<ScanScreen> {
         _scanReason = null;
         _scanState = _ScanLeafState.validating;
       });
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
       final validation = await _detector.detect(
         imageBytes: bytes,
         imagePath: file.path,
@@ -177,7 +183,8 @@ class _ScanScreenState extends State<ScanScreen> {
       setState(() {
         _imageBytes = null;
         _imagePath = null;
-        _scanState = _ScanLeafState.validationUnavailable;
+        _scanReason = null;
+        _scanState = _ScanLeafState.noImage;
       });
       _showDetectionError(
         AppStrings(isUrdu: widget.appState.isUrdu).imagePickerUnavailableMessage,
@@ -194,7 +201,8 @@ class _ScanScreenState extends State<ScanScreen> {
       setState(() {
         _imageBytes = null;
         _imagePath = null;
-        _scanState = _ScanLeafState.validationUnavailable;
+        _scanReason = DetectionReason.invalidImage;
+        _scanState = _ScanLeafState.poorQuality;
       });
       _showDetectionError(
         AppStrings(isUrdu: widget.appState.isUrdu).imageReadFailedMessage,
@@ -596,7 +604,9 @@ class _ScanScreenState extends State<ScanScreen> {
                         ),
                   label: Text(
                     _busy
-                        ? s.diagnosisInProgressMessage
+                        ? _scanState == _ScanLeafState.validating
+                            ? s.imageValidationInProgress
+                            : s.diagnosisInProgressMessage
                         : canDiagnoseSelectedCrop
                             ? s.diagnosisActionLabel
                             : s.diagnosisUnavailableLabel,
