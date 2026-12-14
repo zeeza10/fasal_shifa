@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
@@ -59,7 +60,7 @@ class TfliteClassificationEngine {
   final TfliteInterpreterLoader _interpreterLoader;
 
   Interpreter? _interpreter;
-  Future<Interpreter>? _loading;
+  Future<void>? _loading;
   List<String>? _labels;
   String? _modelVersion;
   double? _minimumConfidence;
