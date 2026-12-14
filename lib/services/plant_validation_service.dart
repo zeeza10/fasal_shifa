@@ -43,6 +43,10 @@ class TfliteModelLoadException implements Exception {
   String toString() => 'TfliteModelLoadException: $message';
 }
 
+class TfliteModelMissingException extends TfliteModelLoadException {
+  const TfliteModelMissingException(super.message);
+}
+
 class TfliteModelInferenceException implements Exception {
   const TfliteModelInferenceException(this.message);
 
@@ -83,6 +87,10 @@ class PlantValidationService {
     late final PlantValidationResult result;
     try {
       result = await _backend.classify(imageBytes);
+    } on TfliteModelMissingException {
+      return const PlantValidationResult.unavailable(
+        PlantValidationIssue.modelMissing,
+      );
     } on TfliteModelLoadException {
       return const PlantValidationResult.unavailable(
         PlantValidationIssue.modelLoadFailed,
@@ -399,7 +407,7 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
     } on TfliteModelLoadException {
       rethrow;
     } on FlutterError catch (error) {
-      throw TfliteModelLoadException(
+      throw TfliteModelMissingException(
         'Plant model metadata is unavailable: ${error.message}',
       );
     } on FormatException catch (error) {
