@@ -137,7 +137,7 @@ class TfliteClassificationEngine {
         }
         final labelText = await rootBundle.loadString(labelsAsset);
         labels = labelText
-            .split(RegExp(r'\\r?\\n'))
+            .split(RegExp(r'\r?\n'))
             .map((label) => label.trim())
             .where((label) => label.isNotEmpty)
             .toList(growable: false);
