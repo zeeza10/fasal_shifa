@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 import 'model_input_preprocessor.dart';
@@ -71,7 +74,7 @@ class PlantValidationService {
   PlantValidationService({
     PlantClassifierBackend? backend,
     this.expectedModelVersion,
-  }) : _backend = backend ?? const MissingPlantClassifierBackend();
+  }) : _backend = backend ?? MetadataDrivenPlantClassifierBackend();
 
   final PlantClassifierBackend _backend;
   final String? expectedModelVersion;
@@ -310,5 +313,132 @@ class TflitePlantClassifierBackend extends PlantClassifierBackend {
     _disposed = true;
     _interpreter?.close();
     _interpreter = null;
+  }
+}
+
+
+/// Loads a plant/non-plant model only when its sidecar metadata explicitly
+/// marks it as validated for application screening. Training artifacts remain
+/// unavailable to the app until their metadata is reviewed and promoted.
+class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
+  MetadataDrivenPlantClassifierBackend({
+    this.metadataAsset = 'assets/models/plant_nonplant_metadata.json',
+    TfliteInterpreterLoader? interpreterLoader,
+    ModelInputPreprocessor? preprocessor,
+  })  : _interpreterLoader = interpreterLoader,
+        _preprocessor = preprocessor;
+
+  final String metadataAsset;
+  final TfliteInterpreterLoader? _interpreterLoader;
+  final ModelInputPreprocessor? _preprocessor;
+
+  TflitePlantClassifierBackend? _delegate;
+  Future<TflitePlantClassifierBackend>? _loading;
+  bool _disposed = false;
+
+  Future<TflitePlantClassifierBackend> _load() async {
+    if (_disposed) {
+      throw const TfliteModelLoadException('Backend has been disposed.');
+    }
+    try {
+      final raw = await rootBundle.loadString(metadataAsset);
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        throw const TfliteModelLoadException(
+          'Plant model metadata must be a JSON object.',
+        );
+      }
+
+      final modelVersion = decoded['model_version'];
+      final deploymentStatus = decoded['deployment_status'];
+      final labels = decoded['output_labels'];
+      final input = decoded['input'];
+      final thresholds = decoded['decision_thresholds'];
+
+      if (modelVersion is! String || modelVersion.trim().isEmpty) {
+        throw const TfliteModelLoadException(
+          'Plant model metadata has no model_version.',
+        );
+      }
+      if (deploymentStatus != 'validated_for_in_app_screening') {
+        throw const TfliteModelLoadException(
+          'Plant model is not approved for in-app screening.',
+        );
+      }
+      if (labels is! List ||
+          labels.length != 2 ||
+          labels[0] != 'non_plant' ||
+          labels[1] != 'plant') {
+        throw const TfliteModelLoadException(
+          'Plant model labels must be [non_plant, plant].',
+        );
+      }
+      if (input is! Map ||
+          input['shape'].toString() != '[1, 224, 224, 3]' ||
+          input['dtype'] != 'float32' ||
+          input['normalization'] != 'pixel / 127.5 - 1.0') {
+        throw const TfliteModelLoadException(
+          'Plant model input metadata does not match the app contract.',
+        );
+      }
+      if (thresholds is! Map ||
+          thresholds['non_plant'] is! num ||
+          thresholds['plant'] is! num) {
+        throw const TfliteModelLoadException(
+          'Calibrated plant decision thresholds are missing.',
+        );
+      }
+
+      return TflitePlantClassifierBackend(
+        modelVersion: modelVersion,
+        nonPlantThreshold: (thresholds['non_plant'] as num).toDouble(),
+        plantThreshold: (thresholds['plant'] as num).toDouble(),
+        interpreterLoader: _interpreterLoader,
+        preprocessor: _preprocessor,
+      );
+    } on TfliteModelLoadException {
+      rethrow;
+    } on FlutterError catch (error) {
+      throw TfliteModelLoadException(
+        'Plant model metadata is unavailable: ${error.message}',
+      );
+    } on FormatException catch (error) {
+      throw TfliteModelLoadException(
+        'Plant model metadata is invalid JSON: ${error.message}',
+      );
+    } on Exception catch (error) {
+      throw TfliteModelLoadException(
+        'Could not load plant model metadata: $error',
+      );
+    }
+  }
+
+  Future<TflitePlantClassifierBackend> _getDelegate() {
+    if (_disposed) {
+      throw const TfliteModelLoadException('Backend has been disposed.');
+    }
+    final existing = _delegate;
+    if (existing != null) return Future.value(existing);
+    return _loading ??= _load().then((delegate) {
+      if (_disposed) {
+        delegate.dispose();
+        throw const TfliteModelLoadException('Backend has been disposed.');
+      }
+      _delegate = delegate;
+      return delegate;
+    });
+  }
+
+  @override
+  Future<PlantValidationResult> classify(Uint8List imageBytes) async {
+    final delegate = await _getDelegate();
+    return delegate.classify(imageBytes);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _delegate?.dispose();
+    _delegate = null;
   }
 }
