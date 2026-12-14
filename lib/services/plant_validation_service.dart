@@ -165,15 +165,26 @@ class TflitePlantClassifierBackend extends PlantClassifierBackend {
   static bool _isThreshold(double value) =>
       value.isFinite && value > 0.5 && value <= 1;
 
-  Future<Interpreter> _getInterpreter() {
+  Future<Interpreter> _getInterpreter() async {
     if (_disposed) {
       throw const TfliteModelLoadException('Backend has been disposed.');
     }
     final interpreter = _interpreter;
     if (interpreter != null) {
-      return Future.value(interpreter);
+      return interpreter;
     }
-    return _loading ??= _loadInterpreter();
+
+    // Share one initialization attempt between concurrent callers, but allow
+    // a later scan to retry if a transient model/platform load failure occurs.
+    final loading = _loading ??= _loadInterpreter();
+    try {
+      return await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
   }
 
   Future<Interpreter> _loadInterpreter() async {
@@ -433,13 +444,16 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
     }
   }
 
-  Future<TflitePlantClassifierBackend> _getDelegate() {
+  Future<TflitePlantClassifierBackend> _getDelegate() async {
     if (_disposed) {
       throw const TfliteModelLoadException('Backend has been disposed.');
     }
     final existing = _delegate;
-    if (existing != null) return Future.value(existing);
-    return _loading ??= _load().then((delegate) {
+    if (existing != null) return existing;
+
+    // Metadata failures must not poison the cached Future permanently. This
+    // keeps retry behavior consistent with the underlying TFLite backend.
+    final loading = _loading ??= _load().then((delegate) {
       if (_disposed) {
         delegate.dispose();
         throw const TfliteModelLoadException('Backend has been disposed.');
@@ -447,6 +461,14 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
       _delegate = delegate;
       return delegate;
     });
+    try {
+      return await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
   }
 
   @override
