@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
@@ -59,7 +59,7 @@ class TfliteClassificationEngine {
   final TfliteInterpreterLoader _interpreterLoader;
 
   Interpreter? _interpreter;
-  Future<Interpreter>? _loading;
+  Future<void>? _loading;
   List<String>? _labels;
   String? _modelVersion;
   double? _minimumConfidence;
@@ -70,7 +70,19 @@ class TfliteClassificationEngine {
       throw const TfliteClassificationException('Engine has been disposed.');
     }
     if (_interpreter != null) return;
-    await (_loading ??= _load());
+
+    // Share one in-flight load between concurrent callers. If loading fails,
+    // clear the failed future so a later scan can retry after a transient
+    // asset or platform error instead of being permanently stuck.
+    final loading = _loading ??= _load();
+    try {
+      await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _load() async {
@@ -117,7 +129,7 @@ class TfliteClassificationEngine {
           !threshold.isFinite ||
           threshold <= 0.5 ||
           threshold > 1) {
-        throw TfliteClassificationException(
+        throw const TfliteClassificationException(
           'A calibrated minimum_confidence (>0.5 and <=1) is required.',
         );
       }
