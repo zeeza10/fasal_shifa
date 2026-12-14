@@ -118,7 +118,7 @@ class TfliteClassificationEngine {
           !threshold.isFinite ||
           threshold <= 0.5 ||
           threshold > 1) {
-        throw TfliteClassificationException(
+        throw const TfliteClassificationException(
           'A calibrated minimum_confidence (>0.5 and <=1) is required.',
         );
       }
