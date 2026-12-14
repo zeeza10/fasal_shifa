@@ -330,7 +330,7 @@ class TflitePlantClassifierBackend extends PlantClassifierBackend {
 /// unavailable to the app until their metadata is reviewed and promoted.
 class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
   MetadataDrivenPlantClassifierBackend({
-    this.metadataAsset = 'assets/models/plant_nonplant_metadata.json',
+    this.metadataAsset = 'assets/models/model_contract.json',
     TfliteInterpreterLoader? interpreterLoader,
     ModelInputPreprocessor? preprocessor,
   })  : _interpreterLoader = interpreterLoader,
@@ -357,11 +357,18 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
         );
       }
 
-      final modelVersion = decoded['model_version'];
+      final plantClassifier = decoded['plant_classifier'];
+      final modelVersion = plantClassifier is Map
+          ? plantClassifier['version']
+          : null;
       final deploymentStatus = decoded['deployment_status'];
-      final labels = decoded['output_labels'];
+      final labels = plantClassifier is Map
+          ? plantClassifier['output_labels']
+          : null;
       final input = decoded['input'];
-      final thresholds = decoded['decision_thresholds'];
+      final thresholds = plantClassifier is Map
+          ? plantClassifier['decision_thresholds']
+          : null;
 
       if (modelVersion is! String || modelVersion.trim().isEmpty) {
         throw const TfliteModelLoadException(
