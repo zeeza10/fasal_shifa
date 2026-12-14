@@ -375,6 +375,11 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
           'Plant model metadata has no model_version.',
         );
       }
+      if (deploymentStatus == 'not_available') {
+        throw const TfliteModelMissingException(
+          'No approved plant model is available in this build.',
+        );
+      }
       if (deploymentStatus != 'validated_for_in_app_screening') {
         throw const TfliteModelLoadException(
           'Plant model is not approved for in-app screening.',
