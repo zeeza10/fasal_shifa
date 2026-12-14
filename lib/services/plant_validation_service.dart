@@ -358,10 +358,15 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
       }
 
       final plantClassifier = decoded['plant_classifier'];
+      final deploymentStatus = decoded['deployment_status'];
+      if (deploymentStatus == 'not_available') {
+        throw const TfliteModelMissingException(
+          'No approved plant model is available in this build.',
+        );
+      }
       final modelVersion = plantClassifier is Map
           ? plantClassifier['version']
           : null;
-      final deploymentStatus = decoded['deployment_status'];
       final labels = plantClassifier is Map
           ? plantClassifier['output_labels']
           : null;
@@ -373,11 +378,6 @@ class MetadataDrivenPlantClassifierBackend extends PlantClassifierBackend {
       if (modelVersion is! String || modelVersion.trim().isEmpty) {
         throw const TfliteModelLoadException(
           'Plant model metadata has no model_version.',
-        );
-      }
-      if (deploymentStatus == 'not_available') {
-        throw const TfliteModelMissingException(
-          'No approved plant model is available in this build.',
         );
       }
       if (deploymentStatus != 'validated_for_in_app_screening') {
