@@ -70,7 +70,19 @@ class TfliteClassificationEngine {
       throw const TfliteClassificationException('Engine has been disposed.');
     }
     if (_interpreter != null) return;
-    await (_loading ??= _load());
+
+    // Share one in-flight load between concurrent callers. If loading fails,
+    // clear the failed future so a later scan can retry after a transient
+    // asset or platform error instead of being permanently stuck.
+    final loading = _loading ??= _load();
+    try {
+      await loading;
+    } catch (_) {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _load() async {
