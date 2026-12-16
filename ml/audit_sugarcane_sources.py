@@ -98,6 +98,48 @@ def hf_inventory() -> dict[str, Any]:
     return {"repo": HF_REPO, "files": files, "file_count": len(files), "page_count": page_count}
 
 
+
+def hf_viewer_metadata() -> dict[str, Any]:
+    """Read Hugging Face Dataset Viewer metadata only; never request image rows."""
+    base = "https://datasets-server.huggingface.co"
+    result: dict[str, Any] = {"dataset": HF_REPO, "endpoints": {}, "splits": []}
+
+    def get_endpoint(name: str, params: dict[str, str]) -> Any:
+        query = urllib.parse.urlencode(params)
+        return request_json(f"{base}/{name}?{query}")
+
+    try:
+        splits_payload = get_endpoint("splits", {"dataset": HF_REPO})
+        result["endpoints"]["splits"] = {"status": "retrieved", "data": splits_payload}
+        result["splits"] = splits_payload.get("splits", []) if isinstance(splits_payload, dict) else []
+    except Exception as exc:
+        result["endpoints"]["splits"] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        size_payload = get_endpoint("size", {"dataset": HF_REPO})
+        result["endpoints"]["size"] = {"status": "retrieved", "data": size_payload}
+    except Exception as exc:
+        result["endpoints"]["size"] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+
+    stats: list[dict[str, Any]] = []
+    for split_info in result["splits"]:
+        config = str(split_info.get("config", ""))
+        split = str(split_info.get("split", ""))
+        if not config or not split:
+            continue
+        try:
+            payload = get_endpoint("statistics", {
+                "dataset": HF_REPO, "config": config, "split": split
+            })
+            stats.append({"config": config, "split": split, "status": "retrieved", "data": payload})
+        except Exception as exc:
+            stats.append({"config": config, "split": split, "status": "failed",
+                          "error": f"{type(exc).__name__}: {exc}"})
+    result["statistics"] = stats
+    result["scope"] = "metadata only: splits, byte/row size, and aggregate statistics; no rows or image bytes requested"
+    return result
+
+
 def get_name(row: dict[str, Any]) -> str:
     return str(row.get("filename") or row.get("name") or row.get("path") or "").replace("\\", "/")
 
@@ -162,6 +204,20 @@ def main() -> int:
     except Exception as exc:
         report["errors"].append({"source": "huggingface", "error": f"{type(exc).__name__}: {exc}"})
         report["sources"]["huggingface"] = {"status": "failed"}
+
+    try:
+        viewer = hf_viewer_metadata()
+        (OUT / "huggingface_dataset_viewer.json").write_text(
+            json.dumps(viewer, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        report["huggingface_dataset_viewer"] = {
+            "status": "retrieved" if any(x.get("status") == "retrieved" for x in viewer.get("endpoints", {}).values()) else "failed",
+            "split_count": len(viewer.get("splits", [])),
+            "statistics_split_count": len(viewer.get("statistics", [])),
+            "report_file": "huggingface_dataset_viewer.json",
+        }
+    except Exception as exc:
+        report["huggingface_dataset_viewer"] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
 
     names = list(inventories)
     comparisons = {}
