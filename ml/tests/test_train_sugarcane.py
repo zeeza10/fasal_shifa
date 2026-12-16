@@ -21,8 +21,8 @@ class SugarcaneTrainingTests(unittest.TestCase):
         counts["sugarcane_brown_spot"] = 200
         weights = compute_class_weights(counts)
         self.assertEqual(set(weights), set(range(11)))
-        self.assertAlmostEqual(weights[0], 11 / 10)
-        self.assertAlmostEqual(weights[1], 11 / 20)
+        self.assertAlmostEqual(weights[0], 12 / 11)
+        self.assertAlmostEqual(weights[1], 6 / 11)
 
     def test_missing_class_is_rejected(self):
         counts = {name: 100 for name in CLASS_NAMES[:-1]}
