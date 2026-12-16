@@ -61,24 +61,45 @@ def mendeley_inventory(dataset_id: str) -> dict[str, Any]:
 
 
 def hf_inventory() -> dict[str, Any]:
+    # The Hub tree API is paginated. With expand=true, pages can be small,
+    # so follow the server-provided Link: rel="next" URL until exhausted.
     url = "https://huggingface.co/api/datasets/" + HF_REPO + "/tree/main?recursive=true&expand=true"
-    rows = request_json(url)
-    files = []
-    for item in rows:
-        if item.get("type") != "file":
-            continue
-        lfs = item.get("lfs") or {}
-        files.append({
-            "path": item.get("path"),
-            "size": item.get("size"),
-            "sha256": lfs.get("oid") if str(lfs.get("oid", "")).startswith("sha256:") else None,
-            "lfs": lfs or None,
+    files: list[dict[str, Any]] = []
+    page_count = 0
+    while url:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "FasalShifa-Sugarcane-Provenance-Audit/1.0",
+            "Accept": "application/json",
         })
-    return {"repo": HF_REPO, "files": files, "file_count": len(files)}
+        with urllib.request.urlopen(req, timeout=60) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+            link_header = response.headers.get("Link", "")
+        if not isinstance(rows, list):
+            raise ValueError("Unexpected Hugging Face tree response: expected a JSON list")
+        page_count += 1
+        for item in rows:
+            if item.get("type") != "file":
+                continue
+            lfs = item.get("lfs") or {}
+            files.append({
+                "path": item.get("path"),
+                "size": item.get("size"),
+                "sha256": lfs.get("oid") if str(lfs.get("oid", "")).startswith("sha256:") else None,
+                "lfs": lfs or None,
+            })
+        next_url = None
+        for part in link_header.split(","):
+            if 'rel="next"' in part:
+                match = re.search(r"<([^>]+)>", part)
+                if match:
+                    next_url = match.group(1)
+                    break
+        url = next_url
+    return {"repo": HF_REPO, "files": files, "file_count": len(files), "page_count": page_count}
 
 
 def get_name(row: dict[str, Any]) -> str:
-    return str(row.get("filename") or row.get("name") or row.get("path") or "").replace("\\\\", "/")
+    return str(row.get("filename") or row.get("name") or row.get("path") or "").replace("\\", "/")
 
 
 def get_sha(row: dict[str, Any]) -> str | None:
