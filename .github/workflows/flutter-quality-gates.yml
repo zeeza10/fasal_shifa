@@ -1,4 +1,4 @@
-name: Flutter quality gates
+name: Project quality gates
 
 on:
   pull_request:
@@ -11,12 +11,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: flutter-ci-${{ github.workflow }}-${{ github.ref }}
+  group: project-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   analyze-and-test:
-    name: Analyze and test
+    name: Flutter analyze and test
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -47,3 +47,24 @@ jobs:
 
       - name: Run unit and widget tests
         run: flutter test
+
+  python-ml-tests:
+    name: Python ML unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Show Python version
+        run: python --version
+
+      - name: Run Python ML unit tests
+        run: python -m unittest discover -s ml/tests -v
