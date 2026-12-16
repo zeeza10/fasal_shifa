@@ -45,3 +45,16 @@ A successful result means only that the checked CSV fields meet the script's met
 - `1`: one or more validation errors.
 
 The validator uses Python's standard library and requires no additional pip packages.
+
+
+## 5. Run a technical dataset readiness audit
+
+The audit checks file existence, SHA-256 integrity, duplicate image bytes/IDs, safe paths, image decoding (when Pillow is installed), class image counts, and independent source-group counts. It writes a JSON report to your private working folder:
+
+\`\`\`powershell
+py -3.11 ml/audit_dataset_readiness.py --annotations "C:\\private\\fasal_shifa\\annotations.csv" --image-root "C:\\private\\fasal_shifa\\working" --output "C:\\private\\fasal_shifa\\dataset_readiness_report.json"
+\`\`\`
+
+The default development thresholds are 100 images and 3 independent groups per class. These are minimum screening thresholds, not evidence of production quality. Install Pillow in the local Python environment if you want image decoding and dimensions checked; without Pillow, those checks are reported as skipped.
+
+A technical pass never grants permission to train. The report always keeps \`human_release_review_required=true\` and \`training_authorized=false\`. Review source rights, consent, privacy, expert labels, source independence, and formal dataset clearance separately. Do not commit the private CSV, image folder, or generated report to GitHub.
