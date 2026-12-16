@@ -102,7 +102,6 @@ def hf_inventory() -> dict[str, Any]:
 def hf_viewer_metadata() -> dict[str, Any]:
     """Read Hugging Face Dataset Viewer metadata only; never request image rows."""
     base = "https://datasets-server.huggingface.co"
-    dataset_q = urllib.parse.quote(HF_REPO, safe="/")
     result: dict[str, Any] = {"dataset": HF_REPO, "endpoints": {}, "splits": []}
 
     def get_endpoint(name: str, params: dict[str, str]) -> Any:
