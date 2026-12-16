@@ -143,3 +143,19 @@ ownership, correct disease labels, or fitness for training. See
 - The project-local archive inventory and prior QC are in
   [DATASET_PROVENANCE_REGISTER.md](./DATASET_PROVENANCE_REGISTER.md) and
   [DATASET_COMPLETION_REPORT.md](./DATASET_COMPLETION_REPORT.md).
+
+
+### Project-run DataCite and Mendeley OAI-PMH metadata probe (2026-12-16)
+
+The project ran `ml/probe_mendeley_oai.py` after adding public DataCite DOI lookups. The Mendeley OAI-PMH endpoint `https://data.mendeley.com/oai` returned HTTP 200 with valid XML for both `Identify` and `ListMetadataFormats`. It advertised the `oai_dc`, `datacite`, and `oai_datacite` metadata formats. This establishes that the public OAI-PMH endpoint and these metadata-format declarations were reachable during the probe; it does not identify either dataset's OAI item identifier.
+
+The DataCite public API returned metadata for both in-scope DOI records:
+
+| DOI | DataCite title | Publisher | Rights declaration |
+|---|---|---|---|
+| `10.17632/355y629ynj.1` | Sugarcane Leaf Dataset | Mendeley | Creative Commons Attribution 4.0 International (`CC-BY-4.0`) |
+| `10.17632/9twjtv92vk.1` | Sugarcane Leaf Image Dataset | Mendeley | Creative Commons Attribution 4.0 International (`CC-BY-4.0`) |
+
+Each record's `relatedIdentifiers` contains an `IsVersionOf` relation to its base DOI without the version suffix. These returned DataCite metadata records corroborate that both DOI records declare CC BY 4.0. They do not establish that the same images are present in both versions, that the Hugging Face mirror's images map to either DOI, or that the depositor held authority to license every image. The Mendeley API file-inventory requests remain HTTP 401; no file-level comparison or image-byte inspection was performed.
+
+**Next evidence required:** determine a DOI-specific OAI identifier using a narrowly scoped, documented method (without a repository-wide harvest); then obtain contributor/publisher clarification of the 6,748/11 versus 7,134/12 discrepancy and the rights coverage of the exact Hugging Face files. Do not infer identity from matching titles, publisher, or license declarations. Keep Sugarcane at **`PENDING_LEGAL_REVIEW`**. No image bytes were downloaded and no training was run.
