@@ -88,12 +88,9 @@ def parse_response(body: str) -> dict[str, Any]:
     return result
 
 
-DOIS = ("10.17632/355y629ynj.1", "10.17632/9twjtv92vk.1")
-
-
 def fetch_datacite_doi(doi: str) -> dict[str, Any]:
     """Fetch one public DataCite DOI record; no authentication or file access."""
-    encoded = urllib.parse.quote(doi, safe="")
+    encoded = urllib.parse.quote(doi, safe="/")
     url = f"https://api.datacite.org/dois/{encoded}"
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
