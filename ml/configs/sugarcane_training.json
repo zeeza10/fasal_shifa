@@ -1,0 +1,17 @@
+{
+  "epochs": 30,
+  "batch_size": 32,
+  "seed": 42,
+  "min_images": 100,
+  "learning_rate": 0.001,
+  "fine_tune_learning_rate": 0.00001,
+  "fine_tune_layers": 25,
+  "early_stopping_patience": 5,
+  "reduce_lr_patience": 2,
+  "augmentation": {
+    "horizontal_flip": true,
+    "rotation_factor": 0.08,
+    "zoom_factor": 0.12,
+    "contrast_factor": 0.12
+  }
+}
