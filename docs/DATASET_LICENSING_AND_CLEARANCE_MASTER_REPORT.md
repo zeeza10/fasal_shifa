@@ -43,6 +43,29 @@ The Dataset Viewer independently reports one configuration (`default`), one spli
 
 This confirms the current Hugging Face mirror's published row and label counts, but not image correctness, uniqueness, source identity, label validity, or rights-holder authority. The mirror exposes only a `train` split; the project must create a duplicate-aware grouped train/validation/test manifest only after rights clearance and image-level QC. The two Mendeley API inventory calls still returned HTTP 401 Unauthorized, so no Mendeley-to-Hugging-Face file comparison was performed. Mendeley's documented OAI-PMH endpoint is an unauthenticated route for public-record metadata harvesting; it may help reconcile record metadata, but does not guarantee per-file manifests or checksums. Keep Sugarcane at **`PENDING_LEGAL_REVIEW`**; no image bytes were downloaded and no training was run.
 
+### Project-run DataCite metadata audit (2026-12-16)
+
+The project ran the updated `ml/probe_mendeley_oai.py` with Python 3.11. Public DataCite API metadata was retrieved for both DOI records. The returned metadata reports:
+
+| Field | DOI `10.17632/355y629ynj.1` | DOI `10.17632/9twjtv92vk.1` |
+|---|---|---|
+| Title | Sugarcane Leaf Dataset | Sugarcane Leaf Image Dataset |
+| Publisher / year | Mendeley / 2023 | Mendeley / 2023 |
+| Creator entry shown in the user's extraction | Kailas PATIL | Yogesh Suryawanshi |
+| Abstract count | 6,748 images / 11 classes | 7,134 images / 12 classes |
+| `IsVersionOf` identifier | `10.17632/355y629ynj` | `10.17632/9twjtv92vk` |
+| DataCite rights entry | CC BY 4.0 | CC BY 4.0 |
+
+The creator names above are the entries displayed by the user's extraction command, not necessarily the complete creator arrays. Earlier Mendeley page review listed Sandip Thite, Yogesh Suryawanshi, Kailas Patil, and Prawit Chumchu. Preserve this discrepancy and obtain clarification; do not infer or reassign authorship.
+
+The DataCite abstracts confirm the previously observed 6,748/11 versus 7,134/12 discrepancy. The 6,748/11 count aligns with the Hugging Face Dataset Viewer row/label totals, but count alignment does not prove that the mirror's image bytes originated from DOI `355y629ynj.1`. The two records have different base DOI identifiers in their `IsVersionOf` relations; the metadata does not establish that one is a later version of the other.
+
+Both DataCite records declare CC BY 4.0. This confirms the license field recorded in the registry metadata, not that the depositor controlled the rights to every image or that the grant covers every image, label, and mirror file. No archives, Parquet shards, or image bytes were downloaded; no per-image hashes or image-level source mapping were compared. The OAI-PMH Identify and ListMetadataFormats probes returned HTTP 200 and valid XML, advertising `oai_dc`, `datacite`, and `oai_datacite`; they did not identify DOI-specific OAI identifiers or provide file inventories.
+
+**Required next evidence:** compare complete DataCite creator arrays with both Mendeley landing-page contributor lists; obtain written contributor/publisher clarification on the authoritative 6,748-image release, count/class discrepancy, and CC BY coverage; then, only after rights clarification, obtain authorized file manifests and compare per-image SHA-256 and decoded-pixel hashes.
+
+Keep Sugarcane at **`PENDING_LEGAL_REVIEW`**. No dataset image acquisition, extraction, training, evaluation, or TFLite export was performed as part of this metadata audit.
+
 ## License interpretation used
 
 These are the standard license permissions, conditional on the license being
