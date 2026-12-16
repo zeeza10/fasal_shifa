@@ -34,6 +34,15 @@ A 2026 Letter to the Editor (Data in Brief 67, 113069; DOI `10.1016/j.dib.2026.1
 
 **Required next evidence:** obtain both Mendeley archives/manifests and the HF parquet/file list; compute per-file SHA-256 and decoded-pixel hashes; compare filenames, class mappings, and hashes across releases; inspect the 2026 letter's supplementary notebook/output if available; and request clarification from the dataset contributors on which DOI is authoritative and which files the CC BY grant covers. Keep the source `PENDING_LEGAL_REVIEW` until reconciled.
 
+
+### Project-run Hugging Face metadata audit (2026-12-16)
+
+The project ran `ml/audit_sugarcane_sources.py` against the public Hugging Face Hub tree API and Dataset Viewer metadata endpoints. The run retrieved four repository files: `.gitattributes`, `README.md`, and two Parquet shards (`data/train-00000-of-00002.parquet`, 455,725,903 bytes; `data/train-00001-of-00002.parquet`, 334,499,707 bytes). The two Parquet shard LFS object identifiers are recorded in the generated local `huggingface.json` manifest; they are whole-shard hashes, not per-image checksums.
+
+The Dataset Viewer independently reports one configuration (`default`), one split (`train`), 6,748 rows, two columns (`image`, `label`), 790,225,610 bytes of Parquet/original files, and 790,204,927 bytes of in-memory data. Aggregate statistics report zero null image values, zero null/unlabelled labels, and 11 unique labels. Label frequencies are: Banded Chlorosis 471; Brown Spot 1,722; BrownRust 314; Dried 343; Grassy shoot 346; Healthy 430; Pokkah Boeng 297; Sett Rot 652; Smut 316; Viral Disease 663; Yellow Leaf 1,194. The image-width statistic is 768 for min, max, mean, and median (standard deviation 0); this is width only, not a verified height or full resolution. The Dataset Viewer documentation defines image statistics as image-width distribution.
+
+This confirms the current Hugging Face mirror's published row and label counts, but not image correctness, uniqueness, source identity, label validity, or rights-holder authority. The mirror exposes only a `train` split; the project must create a duplicate-aware grouped train/validation/test manifest only after rights clearance and image-level QC. The two Mendeley API inventory calls still returned HTTP 401 Unauthorized, so no Mendeley-to-Hugging-Face file comparison was performed. Mendeley's documented OAI-PMH endpoint is an unauthenticated route for public-record metadata harvesting; it may help reconcile record metadata, but does not guarantee per-file manifests or checksums. Keep Sugarcane at **`PENDING_LEGAL_REVIEW`**; no image bytes were downloaded and no training was run.
+
 ## License interpretation used
 
 These are the standard license permissions, conditional on the license being
