@@ -140,7 +140,7 @@
           "source_label": "thrips",
           "canonical_id": null,
           "mapping_status": "pest_not_disease_classifier_class",
-          "qc_files": 19
+          "qc_files": 14
         }
       ],
       "notes": [
