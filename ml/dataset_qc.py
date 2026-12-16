@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-SPLIT_NAMES = {"train", "training", "val", "valid", "validation", "test"}
+SPLIT_NAMES = {"train", "training", "val", "valid", "validation", "test", "testing"}
 MAX_IMAGE_BYTES = 100 * 1024 * 1024
 MAX_NESTED_ARCHIVE_BYTES = 1024 * 1024 * 1024
 MAX_NESTED_ARCHIVE_DEPTH = 2
