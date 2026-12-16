@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ml.audit_dataset_readiness import REQUIRED_COLUMNS if False else audit
+from ml.audit_dataset_readiness import audit
 
 
 COLUMNS = [
