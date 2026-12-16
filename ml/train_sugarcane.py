@@ -7,11 +7,13 @@ field evaluation, and confidence calibration remain independent release gates.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import random
 from pathlib import Path
 
 
 from .group_split import SplitManifestError, load_group_split_manifest
+from .training_clearance import TrainingClearanceError, require_training_clearance
 from .training_utils import (
     build_image_datasets,
     checkpoint_callback,
@@ -56,6 +58,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--min-images", type=int)
+    parser.add_argument("--clearance", type=Path)
+    parser.add_argument(
+        "--preflight-only",
+        action="store_true",
+        help="Validate dataset/split and print its hash without training.",
+    )
     args = parser.parse_args()
     args.training_config = load_training_config(
         args.config,
@@ -109,9 +117,6 @@ def build_model(config: dict):
 
 
 def main() -> None:
-    import numpy as np
-    import tensorflow as tf
-
     args = parse_args()
     config = args.training_config
     random.seed(config["seed"])
@@ -128,6 +133,29 @@ def main() -> None:
     except SplitManifestError as error:
         raise SystemExit(f"Unsafe sugarcane training data: {error}") from error
 
+    if args.preflight_only:
+        print("DATASET PREFLIGHT PASSED")
+        print(f"dataset_sha256={split['dataset_sha256']}")
+        print(f"split_manifest_sha256={split['manifest_sha256']}")
+        print(f"split_counts={split['counts']}")
+        print("No model training was started. Obtain human clearance for this exact dataset hash.")
+        return
+
+    if args.clearance is None:
+        raise SystemExit("--clearance is required unless --preflight-only is used.")
+    try:
+        clearance = require_training_clearance(
+            args.clearance,
+            split["dataset_sha256"],
+            CLASS_NAMES,
+        )
+    except TrainingClearanceError as error:
+        raise SystemExit(f"Training blocked by clearance gate: {error}") from error
+
+    clearance_sha256 = hashlib.sha256(args.clearance.read_bytes()).hexdigest()
+    import numpy as np
+    import tensorflow as tf
+
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "training_config.json", config)
     write_json(
@@ -138,6 +166,8 @@ def main() -> None:
             "dataset_sha256": split["dataset_sha256"],
             "split_manifest_sha256": split["manifest_sha256"],
             "split_counts": split["counts"],
+            "training_clearance_sha256": clearance_sha256,
+            "training_clearance_decision": clearance["decision"],
             "image_hashes_included": True,
             "deployment_status": "research_only_not_for_diagnosis",
         },
