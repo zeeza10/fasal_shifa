@@ -46,7 +46,7 @@ This archive has 2,398 decoded images and nine source labels. It is a **separate
 | diseased cotton leaf | 357 | Broad symptom label, not a specific diagnosis; do not map to a named disease. |
 | diseased cotton plant | 918 | Broad symptom label, not a specific diagnosis; do not map to a named disease. |
 | red anti | 3 | Ambiguous source label; do not autocorrect or infer the intended pest. |
-| thrips | 19 | Pest label; exclude from disease classifier. |
+| thrips | 14 | Pest label; exclude from disease classifier. |
 
 The archive's existing train/val/test layout is retained only as source metadata. QC found cross-split exact duplicates, so the supplied split assignment is not accepted for evaluation. New group-safe splits must be generated only after source groups and labels are reviewed.
 
