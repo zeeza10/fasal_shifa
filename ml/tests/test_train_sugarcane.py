@@ -26,8 +26,9 @@ class SugarcaneTrainingTests(unittest.TestCase):
             "manifest_sha256": "b" * 64,
             "counts": {"train": {}, "validation": {}, "test": {}},
         }
-        with patch("ml.train_sugarcane.parse_args", return_value=args), \\
-             patch("ml.train_sugarcane.load_group_split_manifest", return_value=split):
+        with patch("ml.train_sugarcane.parse_args", return_value=args), patch(
+            "ml.train_sugarcane.load_group_split_manifest", return_value=split
+        ):
             main()
 
     def test_class_order_is_stable_and_contains_eleven_unique_labels(self):
