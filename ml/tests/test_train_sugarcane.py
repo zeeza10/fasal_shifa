@@ -5,11 +5,31 @@ These tests intentionally run without TensorFlow or NumPy installed.
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from ml.train_sugarcane import CLASS_NAMES, compute_class_weights
+from ml.train_sugarcane import CLASS_NAMES, compute_class_weights, main
 
 
 class SugarcaneTrainingTests(unittest.TestCase):
+    def test_preflight_does_not_require_numpy_or_tensorflow_seed_calls(self):
+        args = SimpleNamespace(
+            training_config={"seed": 42, "min_images": 100},
+            data=Path("unused"),
+            split_manifest=Path("unused.json"),
+            preflight_only=True,
+            clearance=None,
+        )
+        split = {
+            "dataset_sha256": "a" * 64,
+            "manifest_sha256": "b" * 64,
+            "counts": {"train": {}, "validation": {}, "test": {}},
+        }
+        with patch("ml.train_sugarcane.parse_args", return_value=args), \\
+             patch("ml.train_sugarcane.load_group_split_manifest", return_value=split):
+            main()
+
     def test_class_order_is_stable_and_contains_eleven_unique_labels(self):
         self.assertEqual(len(CLASS_NAMES), 11)
         self.assertEqual(len(set(CLASS_NAMES)), 11)
