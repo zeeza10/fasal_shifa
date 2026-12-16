@@ -10,6 +10,10 @@ import numpy as np
 import tensorflow as tf
 
 from .group_split import SplitManifestError, load_group_split_manifest
+from .training_clearance import (
+    TrainingClearanceError,
+    require_training_clearance,
+)
 from .training_utils import (
     build_image_datasets,
     checkpoint_callback,
@@ -38,6 +42,12 @@ def parse_args() -> argparse.Namespace:
         default=Path("ml/artifacts/plant_classifier"),
     )
     parser.add_argument("--config", type=Path)
+    parser.add_argument(
+        "--clearance",
+        type=Path,
+        required=True,
+        help="Human-reviewed JSON approval for this exact dataset and class set.",
+    )
     parser.add_argument("--epochs", type=int)
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--seed", type=int)
@@ -92,6 +102,15 @@ def main() -> None:
     except SplitManifestError as error:
         raise SystemExit(f"Unsafe training data: {error}") from error
 
+    try:
+        clearance = require_training_clearance(
+            args.clearance,
+            split["dataset_sha256"],
+            CLASS_NAMES,
+        )
+    except TrainingClearanceError as error:
+        raise SystemExit(f"Training clearance blocked: {error}") from error
+
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "training_config.json", config)
     write_json(
@@ -101,6 +120,9 @@ def main() -> None:
             "split_manifest_sha256": split["manifest_sha256"],
             "split_counts": split["counts"],
             "image_hashes_included": True,
+            "clearance_decision": clearance["decision"],
+            "clearance_reviewed_by": clearance["reviewed_by"],
+            "clearance_reviewed_at": clearance["reviewed_at"],
         },
     )
     train_ds, val_ds, test_ds = build_image_datasets(
