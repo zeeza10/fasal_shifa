@@ -120,8 +120,6 @@ def main() -> None:
     args = parse_args()
     config = args.training_config
     random.seed(config["seed"])
-    np.random.seed(config["seed"])
-    tf.random.set_seed(config["seed"])
 
     try:
         split = load_group_split_manifest(
@@ -155,6 +153,9 @@ def main() -> None:
     clearance_sha256 = hashlib.sha256(args.clearance.read_bytes()).hexdigest()
     import numpy as np
     import tensorflow as tf
+
+    np.random.seed(config["seed"])
+    tf.random.set_seed(config["seed"])
 
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "training_config.json", config)
