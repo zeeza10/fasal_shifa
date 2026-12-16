@@ -18,8 +18,9 @@ from pathlib import Path
 from typing import Any
 
 BASE_URL = "https://data.mendeley.com/oai"
-OUT = Path("ml/reports/sugarcane_source_manifests/oai_probe")
 USER_AGENT = "FasalShifa-Mendeley-OAI-Probe/1.0"
+DOIS = ("10.17632/355y629ynj.1", "10.17632/9twjtv92vk.1")
+OUT = Path("ml/reports/sugarcane_source_manifests/oai_probe")
 OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/"}
 
 
@@ -87,17 +88,49 @@ def parse_response(body: str) -> dict[str, Any]:
     return result
 
 
+DOIS = ("10.17632/355y629ynj.1", "10.17632/9twjtv92vk.1")
+
+
+def fetch_datacite_doi(doi: str) -> dict[str, Any]:
+    """Fetch one public DataCite DOI record; no authentication or file access."""
+    encoded = urllib.parse.quote(doi, safe="")
+    url = f"https://api.datacite.org/dois/{encoded}"
+    request = urllib.request.Request(url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/vnd.api+json",
+    })
+    with urllib.request.urlopen(request, timeout=45) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    data = payload.get("data") or {}
+    attrs = data.get("attributes") or {}
+    return {
+        "http_status": 200,
+        "doi": data.get("id") or doi,
+        "state": attrs.get("state"),
+        "source": attrs.get("source"),
+        "url": attrs.get("url"),
+        "titles": attrs.get("titles", []),
+        "creators": attrs.get("creators", []),
+        "publisher": attrs.get("publisher"),
+        "publicationYear": attrs.get("publicationYear"),
+        "types": attrs.get("types", {}),
+        "rightsList": attrs.get("rightsList", []),
+        "relatedIdentifiers": attrs.get("relatedIdentifiers", []),
+        "descriptions": attrs.get("descriptions", []),
+        "xml": attrs.get("xml"),
+        "raw_attributes": attrs,
+    }
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] = {
         "audit_type": "Mendeley OAI-PMH metadata capability probe only",
         "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "base_url": BASE_URL,
-        "dataset_dois_in_scope": [
-            "10.17632/355y629ynj.1",
-            "10.17632/9twjtv92vk.1",
-        ],
+        "dataset_dois_in_scope": list(DOIS),
         "requests": {},
+        "datacite_public_api": {},
         "limitations": [
             "Identify and ListMetadataFormats do not identify either DOI's OAI item identifier.",
             "No ListRecords/ListIdentifiers repository-wide harvest is performed.",
@@ -119,16 +152,32 @@ def main() -> int:
             **parsed,
         }
 
+    for doi in DOIS:
+        try:
+            metadata = fetch_datacite_doi(doi)
+            filename = doi.split("/")[-1].replace(".", "_") + "_datacite.json"
+            output_file = OUT / filename
+            output_file.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+            report["datacite_public_api"][doi] = {
+                "status": "retrieved", "file": str(output_file),
+                "title": metadata.get("titles"), "publisher": metadata.get("publisher"),
+                "source": metadata.get("source"), "rightsList": metadata.get("rightsList"),
+                "relatedIdentifiers": metadata.get("relatedIdentifiers"),
+            }
+        except Exception as exc:
+            report["datacite_public_api"][doi] = {
+                "status": "failed", "error": f"{type(exc).__name__}: {exc}"
+            }
+
     summary_path = OUT / "oai_probe_summary.json"
     summary_path.write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print(f"\nSaved OAI-PMH probe results under: {OUT}")
-    return 0 if any(
-        item.get("http_status") == 200 and item.get("xml_valid")
-        for item in report["requests"].values()
-    ) else 1
+    oai_ok = any(item.get("http_status") == 200 and item.get("xml_valid") for item in report["requests"].values())
+    doi_ok = any(item.get("status") == "retrieved" for item in report["datacite_public_api"].values())
+    return 0 if oai_ok or doi_ok else 1
 
 
 if __name__ == "__main__":
