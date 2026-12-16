@@ -171,6 +171,10 @@ def main() -> int:
                 inventories[left].get("files", []), inventories[right].get("files", [])
             )
     report["comparisons"] = comparisons
+    report["comparison_limitations"] = [
+        "Hugging Face repository entries may be Parquet shards, while Mendeley entries may be ZIP archives; filename overlap is not proof of image-level identity.",
+        "Hugging Face LFS SHA-256 values identify whole repository files, not individual images embedded inside Parquet shards.",
+    ]
     (OUT / "audit_summary.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
