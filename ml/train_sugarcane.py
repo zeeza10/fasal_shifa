@@ -10,8 +10,6 @@ import argparse
 import random
 from pathlib import Path
 
-import numpy as np
-import tensorflow as tf
 
 from .group_split import SplitManifestError, load_group_split_manifest
 from .training_utils import (
@@ -81,7 +79,9 @@ def compute_class_weights(counts: dict[str, int]) -> dict[int, float]:
     }
 
 
-def build_model(config: dict) -> tuple[tf.keras.Model, tf.keras.Model]:
+def build_model(config: dict):
+    import tensorflow as tf
+
     base = tf.keras.applications.MobileNetV2(
         input_shape=(224, 224, 3),
         include_top=False,
@@ -109,6 +109,9 @@ def build_model(config: dict) -> tuple[tf.keras.Model, tf.keras.Model]:
 
 
 def main() -> None:
+    import numpy as np
+    import tensorflow as tf
+
     args = parse_args()
     config = args.training_config
     random.seed(config["seed"])
