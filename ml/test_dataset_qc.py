@@ -103,6 +103,39 @@ class DatasetQCTests(unittest.TestCase):
         self.assertEqual(manifest["records"][0]["class_label"], "cotton_healthy")
         self.assertIsNone(manifest["records"][0]["split"])
 
+    def test_directory_parser_records_split_and_class_for_split_first_layout(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "cotton_dataset"
+            samples = {
+                ("Train", "Alternaria", "train.png"): (35, 120, 45),
+                ("Validation", "Alternaria", "validation.png"): (50, 130, 55),
+                ("Test", "Healthy", "test.png"): (180, 180, 180),
+            }
+            for parts, color in samples.items():
+                image_path = root.joinpath(*parts)
+                image_path.parent.mkdir(parents=True, exist_ok=True)
+                image_path.write_bytes(_png_bytes(color))
+
+            manifest = inspect_archives([], [root])
+
+        records = {
+            (record["split"], record["class_label"]): record
+            for record in manifest["records"]
+        }
+        self.assertEqual(set(records), {
+            ("train", "Alternaria"),
+            ("validation", "Alternaria"),
+            ("test", "Healthy"),
+        })
+        self.assertTrue(all(
+            record["label_status"] == "unverified_folder_label"
+            for record in records.values()
+        ))
+        self.assertTrue(all(
+            record["training_eligibility"] == "not_assessed"
+            for record in records.values()
+        ))
+
     def test_rejects_archive_path_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             archive_path = Path(directory) / "unsafe.zip"

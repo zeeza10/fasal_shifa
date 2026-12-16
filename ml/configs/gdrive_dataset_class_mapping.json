@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "status": "REVIEW_REQUIRED_NOT_APPROVED_FOR_TRAINING",
+  "policy": {
+    "preserve_source_labels": true,
+    "merge_classes_automatically": false,
+    "extract_or_copy_images": false,
+    "use_augmented_images_as_originals": false,
+    "create_train_validation_test_splits": false,
+    "require_rights_and_label_review": true
+  },
+  "datasets": [
+    {
+      "source_id": "cotton_leaf_original",
+      "archive": "Cotton Leaf Image Dataset for Disease Classification.zip",
+      "container": "Cotton_Original_Dataset.zip",
+      "source_type": "original_images_claimed_by_archive_structure_but_not_independently_verified",
+      "qc_decoded_images": 1373,
+      "qc_class_local_exact_unique_images": 1174,
+      "candidate_role": "cotton_disease_classifier_candidate",
+      "training_status": "blocked_pending_rights_label_duplicate_and_group_review",
+      "classes": [
+        {
+          "source_label": "Alternaria Leaf Spot",
+          "canonical_id": "cotton__alternaria_leaf_spot",
+          "crop": "cotton",
+          "condition": "alternaria_leaf_spot",
+          "mapping_status": "candidate_exact_semantic_match_requires_expert_review",
+          "qc_files": 173,
+          "qc_decoded": 173,
+          "qc_class_local_exact_unique": 173
+        },
+        {
+          "source_label": "Bacterial Blight",
+          "canonical_id": "cotton__bacterial_blight",
+          "crop": "cotton",
+          "condition": "bacterial_blight",
+          "mapping_status": "candidate_exact_semantic_match_requires_expert_review",
+          "qc_files": 218,
+          "qc_decoded": 218,
+          "qc_class_local_exact_unique": 195
+        },
+        {
+          "source_label": "Fusarium Wilt",
+          "canonical_id": "cotton__fusarium_wilt",
+          "crop": "cotton",
+          "condition": "fusarium_wilt",
+          "mapping_status": "candidate_exact_semantic_match_requires_expert_review",
+          "qc_files": 337,
+          "qc_decoded": 337,
+          "qc_class_local_exact_unique": 321
+        },
+        {
+          "source_label": "Healthy Leaf",
+          "canonical_id": "cotton__healthy_leaf",
+          "crop": "cotton",
+          "condition": "healthy_leaf",
+          "mapping_status": "candidate_exact_semantic_match_requires_expert_review",
+          "qc_files": 333,
+          "qc_decoded": 333,
+          "qc_class_local_exact_unique": 174
+        },
+        {
+          "source_label": "Verticillium Wilt",
+          "canonical_id": "cotton__verticillium_wilt",
+          "crop": "cotton",
+          "condition": "verticillium_wilt",
+          "mapping_status": "candidate_exact_semantic_match_requires_expert_review",
+          "qc_files": 312,
+          "qc_decoded": 312,
+          "qc_class_local_exact_unique": 311
+        }
+      ],
+      "excluded_containers": [
+        {
+          "container": "Cotton_Augmented_Dataset.zip",
+          "qc_files": 4963,
+          "reason": "pre_augmented_images_excluded_until_augmentation_provenance_and_parent_image_links_are_reviewed"
+        }
+      ]
+    },
+    {
+      "source_id": "cotton_crop_mixed",
+      "archive": "Cotton_Crop_Dataset.zip",
+      "source_type": "mixed_leaf_plant_and_pest_labels",
+      "qc_decoded_images": 2398,
+      "candidate_role": "separate_review_corpus_not_merged_with_cotton_leaf_dataset",
+      "training_status": "blocked_pending_label_semantics_rights_and_source_group_review",
+      "classes": [
+        {
+          "source_label": "Fusarium",
+          "canonical_id": null,
+          "mapping_status": "unresolved_generic_disease_label",
+          "qc_files": 39,
+          "note": "Do not infer Fusarium wilt or merge with Fusarium Wilt without expert confirmation."
+        },
+        {
+          "source_label": "Healthy cotton leaf",
+          "canonical_id": "cotton__healthy_leaf",
+          "mapping_status": "candidate_same_crop_and_tissue_but_cross_source_merge_requires_expert_review",
+          "qc_files": 501
+        },
+        {
+          "source_label": "Healthy cotton plant",
+          "canonical_id": null,
+          "mapping_status": "separate_whole_plant_label_review_required",
+          "qc_files": 498
+        },
+        {
+          "source_label": "Mealybug",
+          "canonical_id": null,
+          "mapping_status": "pest_not_disease_classifier_class",
+          "qc_files": 25
+        },
+        {
+          "source_label": "american bollworm",
+          "canonical_id": null,
+          "mapping_status": "pest_not_disease_classifier_class_source_spelling_preserved",
+          "qc_files": 38
+        },
+        {
+          "source_label": "diseased cotton leaf",
+          "canonical_id": null,
+          "mapping_status": "broad_unverified_symptom_label_not_a_specific_diagnosis",
+          "qc_files": 357
+        },
+        {
+          "source_label": "diseased cotton plant",
+          "canonical_id": null,
+          "mapping_status": "broad_unverified_symptom_label_not_a_specific_diagnosis",
+          "qc_files": 918
+        },
+        {
+          "source_label": "red anti",
+          "canonical_id": null,
+          "mapping_status": "ambiguous_source_label_possible_typo_do_not_correct_by_guess",
+          "qc_files": 3
+        },
+        {
+          "source_label": "thrips",
+          "canonical_id": null,
+          "mapping_status": "pest_not_disease_classifier_class",
+          "qc_files": 14
+        }
+      ],
+      "notes": [
+        "The source archive's existing train/val/test folders are not accepted as leakage-safe splits.",
+        "The same label may appear across source datasets, but merging requires label equivalence, provenance, duplicate review, and independent group IDs.",
+        "Keep pest labels outside the crop-disease classifier unless a separate pest task is explicitly designed."
+      ]
+    },
+    {
+      "source_id": "wfd_unlabeled",
+      "archive": "wfd_dataset.zip",
+      "source_type": "unlabeled_images",
+      "qc_indexed_images": 2414,
+      "candidate_role": "unlabeled_quarantine_only",
+      "training_status": "blocked_no_authoritative_labels_or_verified_provenance",
+      "classes": [],
+      "notes": [
+        "Do not infer classes from image appearance or assign labels automatically.",
+        "Can only be reconsidered after source provenance and qualified annotation/adjudication."
+      ]
+    }
+  ],
+  "global_qc_context": {
+    "indexed_image_files": 11148,
+    "decoded_labeled_images": 3771,
+    "exact_unique_decoded_images_across_sources": 3524,
+    "exact_duplicate_groups": 244,
+    "exact_duplicate_files": 247,
+    "cross_class_exact_duplicate_groups": 27,
+    "cross_split_exact_duplicate_groups": 3,
+    "perceptual_candidate_pairs_for_manual_review": 55,
+    "corrupt_or_skipped_images": 0,
+    "license_status": "not_verified"
+  },
+  "required_release_gates": [
+    "verify_source_and_rights_holder_for_each_archive",
+    "record_license_permission_attribution_and_allowed_uses",
+    "expert_review_each_class_definition_and_sampled_images",
+    "resolve_cross_class_and_cross_split_exact_duplicates",
+    "manually_review_perceptual_duplicate_candidates",
+    "establish_original_image_parentage_and_exclude_untraceable_augmented_images",
+    "assign_true_farm_plant_session_or_source_group_ids",
+    "create_new_group_safe_70_15_15_split_after_approval",
+    "run_dataset_manifest_validation_and_record_content_digest",
+    "obtain_human_training_clearance_for_exact_digest_and_exact_classes"
+  ]
+}

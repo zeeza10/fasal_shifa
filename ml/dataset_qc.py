@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-SPLIT_NAMES = {"train", "training", "val", "valid", "validation", "test"}
+SPLIT_NAMES = {"train", "training", "val", "valid", "validation", "test", "testing"}
 MAX_IMAGE_BYTES = 100 * 1024 * 1024
 MAX_NESTED_ARCHIVE_BYTES = 1024 * 1024 * 1024
 MAX_NESTED_ARCHIVE_DEPTH = 2
@@ -260,19 +260,21 @@ def _iter_dataset_directory(root: Path) -> Iterator[dict[str, Any]]:
         if path.suffix.lower() not in IMAGE_EXTENSIONS:
             continue
         relative = path.relative_to(root)
-        class_label = relative.parts[0] if len(relative.parts) > 1 else None
+        class_label, split = _class_and_split(list(relative.parts))
         record: dict[str, Any] = {
             "archive": root.name,
             "container": "directory",
             "member": relative.as_posix(),
             "class_label": class_label,
-            "split": None,
+            "split": split,
             "group_id": None,
             "origin": "originality_unverified",
             "label_status": (
                 "unverified_folder_label" if class_label else "unlabeled"
             ),
-            "training_eligibility": "not_assessed",
+            "training_eligibility": (
+                "blocked_missing_labels" if class_label is None else "not_assessed"
+            ),
             "license_status": "source_provenance_review_required",
         }
         if class_label is None:
