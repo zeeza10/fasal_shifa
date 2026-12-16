@@ -73,9 +73,54 @@ permission records to the public repository.
 
 Run from the repository root:
 
+First generate the split manifest, then run a no-training preflight. The
+preflight validates every image, group boundary, duplicate hash, and per-class
+split coverage, and prints the exact dataset hash:
+
 ```powershell
 py -3.11 -m ml.create_group_split_manifest --annotations private_data/sugarcane_11/reviewed_annotations.csv --output private_data/sugarcane_11/split_manifest.json --seed 42
-py -3.11 -m ml.train_sugarcane --data private_data/sugarcane_11/images --split-manifest private_data/sugarcane_11/split_manifest.json --config ml/configs/sugarcane_training.json
+py -3.11 -m ml.train_sugarcane --data private_data/sugarcane_11/images --split-manifest private_data/sugarcane_11/split_manifest.json --config ml/configs/sugarcane_training.json --preflight-only
+```
+
+Only after an authorized human reviewer verifies the source rights, permission
+scope, consent, labels, privacy, quality, and exact dataset version, create a
+private `private_data/sugarcane_11/training_clearance.json` record. Its
+`dataset_sha256` must exactly match the preflight output and its classes must
+match all 11 trainer labels:
+
+```json
+{
+  "schema_version": 1,
+  "decision": "APPROVED_FOR_TRAINING",
+  "dataset_sha256": "REPLACE_WITH_EXACT_PREFLIGHT_HASH",
+  "approved_classes": [
+    "sugarcane_banded_chlorosis",
+    "sugarcane_brown_spot",
+    "sugarcane_brown_rust",
+    "sugarcane_dried",
+    "sugarcane_grassy_shoot",
+    "sugarcane_healthy",
+    "sugarcane_pokkah_boeng",
+    "sugarcane_sett_rot",
+    "sugarcane_smut",
+    "sugarcane_viral_disease",
+    "sugarcane_yellow_leaf"
+  ],
+  "permitted_uses": ["research_training"],
+  "evidence": ["REPLACE_WITH_VERIFIABLE_PERMISSION_AND_REVIEW_REFERENCES"],
+  "reviewed_by": "REVIEWER_IDENTIFIER",
+  "reviewed_at": "YYYY-MM-DD"
+}
+```
+
+This file is a human attestation, not an automatic legal determination. Do not
+fill it with placeholder values or approve the currently pending mirror.
+Keep the actual clearance evidence private and never commit it to Git.
+
+Only then start training:
+
+```powershell
+py -3.11 -m ml.train_sugarcane --data private_data/sugarcane_11/images --split-manifest private_data/sugarcane_11/split_manifest.json --config ml/configs/sugarcane_training.json --clearance private_data/sugarcane_11/training_clearance.json
 ```
 
 The trainer writes research artifacts under
